@@ -1,0 +1,50 @@
+{
+ "id": "opticscomp",
+ "name": "Optics Compensation",
+ "category": "distort",
+ "description": "Applies radial lens barrel or pincushion distortion around a chosen center to emulate wide-angle optics or reverse camera lens warping.",
+ "params": [
+  {
+   "id": "fov",
+   "label": "Field of View",
+   "type": "float",
+   "default": 50.0,
+   "min": 0.0,
+   "max": 180.0,
+   "step": 0.5
+  },
+  {
+   "id": "reverse",
+   "label": "Reverse Lens Distortion",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "center",
+   "label": "View Center",
+   "type": "point",
+   "default": [0.5, 0.5]
+  },
+  {
+   "id": "zoom",
+   "label": "Scale",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.25,
+   "max": 4.0,
+   "step": 0.01
+  },
+  {
+   "id": "edgeMode",
+   "label": "Edges",
+   "type": "choice",
+   "default": 1,
+   "options": [
+    "Transparent",
+    "Clamp",
+    "Mirror"
+   ]
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float fov;\nuniform float reverse;\nuniform float2 center;\nuniform float zoom;\nuniform float edgeMode;\n\nfloat2 wrapUv(float2 uv) {\n    if (edgeMode > 1.5) {\n        return 1.0 - abs(mod(uv, 2.0) - 1.0);\n    }\n    if (edgeMode > 0.5) {\n        return clamp(uv, float2(0.0), float2(1.0));\n    }\n    return uv;\n}\n\nhalf4 main(float2 coord) {\n    float2 safeSize = max(size, float2(1.0));\n    float2 uv = coord / safeSize;\n    float aspect = safeSize.x / safeSize.y;\n    float2 d = (uv - center) / max(zoom, 0.001);\n    float2 scaled = float2(d.x * aspect, d.y);\n    float r2 = dot(scaled, scaled);\n    float strength = (fov / 180.0) * 1.35;\n    float factor = 1.0;\n    if (reverse > 0.5) {\n        factor = 1.0 + strength * r2;\n    } else {\n        factor = 1.0 / max(1.0 + strength * r2, 0.12);\n    }\n    float2 warped = center + d * factor;\n    if (edgeMode < 0.5 && (warped.x < 0.0 || warped.x > 1.0 || warped.y < 0.0 || warped.y > 1.0)) {\n        return half4(0.0);\n    }\n    float2 finalUv = wrapUv(warped);\n    return image.eval(clamp(finalUv * safeSize, float2(0.0), safeSize - 1.0));\n}\n"
+}

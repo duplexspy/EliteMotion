@@ -1,0 +1,54 @@
+{
+ "id": "posterizetime",
+ "name": "Posterize Time",
+ "category": "other",
+ "description": "Applies a stepped frame-rate shutter cadence with subtle temporal exposure flicker, film grain hold, and tonal stepping.",
+ "params": [
+  {
+   "id": "frameRate",
+   "label": "Frame Rate",
+   "type": "float",
+   "default": 12.0,
+   "min": 1.0,
+   "max": 60.0,
+   "step": 1.0
+  },
+  {
+   "id": "flicker",
+   "label": "Gate Flicker",
+   "type": "float",
+   "default": 0.12,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "grain",
+   "label": "Stepped Grain",
+   "type": "float",
+   "default": 0.15,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "toneSteps",
+   "label": "Tone Steps",
+   "type": "float",
+   "default": 0.0,
+   "min": 0.0,
+   "max": 32.0,
+   "step": 1.0
+  },
+  {
+   "id": "amount",
+   "label": "Amount",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float frameRate;\nuniform float flicker;\nuniform float grain;\nuniform float toneSteps;\nuniform float amount;\n\nfloat hashStep(float2 p) {\n    float3 q = fract(float3(p, 13.7) * 0.1031);\n    q += dot(q, q.zyx + 31.32);\n    return fract((q.x + q.y) * q.z);\n}\n\nhalf4 main(float2 coord) {\n    half4 c = image.eval(coord);\n    if (c.a <= 0.0001) return half4(0.0);\n    float stepRate = max(frameRate, 1.0);\n    float steppedTime = floor(time * stepRate);\n    float3 orig = float3(c.rgb / c.a);\n    float3 styled = orig;\n    if (toneSteps >= 2.0) {\n        float levels = max(floor(toneSteps) - 1.0, 1.0);\n        styled = floor(styled * levels + 0.5) / levels;\n    }\n    float exposurePulse = 1.0 + (hashStep(float2(steppedTime, 5.1)) - 0.5) * 0.25 * flicker;\n    float grainNoise = (hashStep(floor(coord) + float2(steppedTime * 19.0, steppedTime * 7.0)) - 0.5) * 0.22 * grain;\n    styled = clamp(styled * exposurePulse + grainNoise, 0.0, 1.0);\n    float3 outRgb = mix(orig, styled, clamp(amount, 0.0, 1.0));\n    return half4(half3(outRgb) * c.a, c.a);\n}\n"
+}

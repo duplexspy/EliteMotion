@@ -1,0 +1,45 @@
+{
+ "id": "bleachbypass",
+ "name": "Bleach Bypass",
+ "category": "color",
+ "description": "Simulates the high-contrast, desaturated silver-retention film processing look with crisp shadows and metallic highlights.",
+ "params": [
+  {
+   "id": "amount",
+   "label": "Amount",
+   "type": "float",
+   "default": 0.7,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "contrast",
+   "label": "Contrast",
+   "type": "float",
+   "default": 0.35,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "saturation",
+   "label": "Color Retention",
+   "type": "float",
+   "default": 0.45,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "exposure",
+   "label": "Exposure",
+   "type": "float",
+   "default": 0.0,
+   "min": -1.5,
+   "max": 1.5,
+   "step": 0.02
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float amount;\nuniform float contrast;\nuniform float saturation;\nuniform float exposure;\n\nhalf4 main(float2 coord) {\n    half4 c = image.eval(coord);\n    if (c.a <= 0.0001) return half4(0.0);\n    float3 orig = float3(c.rgb / c.a);\n    float3 expRgb = clamp(orig * exp2(exposure), 0.0, 1.0);\n    float luma = dot(expRgb, float3(0.2126, 0.7152, 0.0722));\n    float3 silver = float3(luma);\n    float3 overlayLo = 2.0 * expRgb * silver;\n    float3 overlayHi = 1.0 - 2.0 * (1.0 - expRgb) * (1.0 - silver);\n    float3 blended = mix(overlayLo, overlayHi, step(0.45, luma));\n    float3 desat = mix(float3(dot(blended, float3(0.2126, 0.7152, 0.0722))), blended, saturation);\n    float pivot = 0.5;\n    float gain = 1.0 + contrast * 1.15;\n    float3 graded = clamp((desat - pivot) * gain + pivot, 0.0, 1.0);\n    float3 finalRgb = mix(orig, graded, clamp(amount, 0.0, 1.0));\n    return half4(half3(finalRgb) * c.a, c.a);\n}\n"
+}

@@ -1,0 +1,77 @@
+{
+ "id": "trails",
+ "name": "Trails",
+ "category": "other",
+ "description": "Creates directional, radial, or zoom ghost trails with exponential falloff and optional color tinting.",
+ "params": [
+  {
+   "id": "mode",
+   "label": "Mode",
+   "type": "choice",
+   "default": 0,
+   "options": [
+    "Linear",
+    "Zoom",
+    "Spin"
+   ]
+  },
+  {
+   "id": "angle",
+   "label": "Angle",
+   "type": "angle",
+   "default": 0.0,
+   "min": -180.0,
+   "max": 180.0,
+   "step": 1.0
+  },
+  {
+   "id": "trailLength",
+   "label": "Trail Length",
+   "type": "float",
+   "default": 60.0,
+   "min": 0.0,
+   "max": 300.0,
+   "step": 1.0
+  },
+  {
+   "id": "samples",
+   "label": "Ghost Count",
+   "type": "float",
+   "default": 8.0,
+   "min": 1.0,
+   "max": 16.0,
+   "step": 1.0
+  },
+  {
+   "id": "decay",
+   "label": "Decay",
+   "type": "float",
+   "default": 0.72,
+   "min": 0.1,
+   "max": 0.98,
+   "step": 0.01
+  },
+  {
+   "id": "center",
+   "label": "Center",
+   "type": "point",
+   "default": [0.5, 0.5]
+  },
+  {
+   "id": "tint",
+   "label": "Trail Tint",
+   "type": "color",
+   "default": "#ffffff"
+  },
+  {
+   "id": "opacity",
+   "label": "Trail Opacity",
+   "type": "float",
+   "default": 0.75,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float mode;\nuniform float angle;\nuniform float trailLength;\nuniform float samples;\nuniform float decay;\nuniform float2 center;\nlayout(color) uniform half4 tint;\nuniform float opacity;\n\nhalf4 main(float2 coord) {\n    float2 safeSize = max(size, float2(1.0));\n    half4 base = image.eval(coord);\n    float2 pivot = center * safeSize;\n    float rad = angle * 0.01745329;\n    float2 dir = float2(cos(rad), sin(rad));\n    float maxCount = clamp(samples, 1.0, 16.0);\n    half3 trailRgb = half3(0.0);\n    half trailA = 0.0;\n    float weight = decay;\n    for (int i = 1; i <= 16; i++) {\n        if (float(i) > maxCount) break;\n        float frac = float(i) / maxCount;\n        float2 sampleCoord = coord;\n        if (mode < 0.5) {\n            sampleCoord = coord - dir * (trailLength * frac);\n        } else if (mode < 1.5) {\n            float scale = 1.0 + (trailLength / max(safeSize.y, 1.0)) * frac;\n            sampleCoord = pivot + (coord - pivot) / max(scale, 0.05);\n        } else {\n            float spin = (trailLength * 0.005) * frac;\n            float2 d = coord - pivot;\n            sampleCoord = pivot + float2(d.x * cos(spin) - d.y * sin(spin), d.x * sin(spin) + d.y * cos(spin));\n        }\n        if (all(greaterThanEqual(sampleCoord, float2(0.0))) && all(lessThan(sampleCoord, safeSize))) {\n            half4 s = image.eval(sampleCoord);\n            half w = half(weight * opacity);\n            trailRgb = max(trailRgb, s.rgb * tint.rgb * w);\n            trailA = max(trailA, s.a * w);\n        }\n        weight *= decay;\n    }\n    half outA = max(base.a, trailA);\n    half3 outRgb = base.rgb + trailRgb * (1.0 - base.a);\n    return half4(clamp(outRgb, half3(0.0), half3(outA)), outA);\n}\n"
+}

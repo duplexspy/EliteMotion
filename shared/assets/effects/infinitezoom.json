@@ -1,0 +1,60 @@
+{
+ "id": "infinitezoom",
+ "name": "Infinite Zoom",
+ "category": "distort",
+ "description": "Creates a seamless looping Droste-style logarithmic zoom spiral that pulls the layer inward or outward forever.",
+ "params": [
+  {
+   "id": "center",
+   "label": "Center",
+   "type": "point",
+   "default": [0.5, 0.5]
+  },
+  {
+   "id": "speed",
+   "label": "Zoom Speed",
+   "type": "float",
+   "default": 0.6,
+   "min": -4.0,
+   "max": 4.0,
+   "step": 0.05
+  },
+  {
+   "id": "phase",
+   "label": "Phase",
+   "type": "float",
+   "default": 0.0,
+   "min": -10.0,
+   "max": 10.0,
+   "step": 0.01
+  },
+  {
+   "id": "scaleStep",
+   "label": "Ring Ratio",
+   "type": "float",
+   "default": 2.2,
+   "min": 1.25,
+   "max": 6.0,
+   "step": 0.05
+  },
+  {
+   "id": "twist",
+   "label": "Twist",
+   "type": "angle",
+   "default": 0.0,
+   "min": -180.0,
+   "max": 180.0,
+   "step": 1.0
+  },
+  {
+   "id": "feather",
+   "label": "Blend",
+   "type": "float",
+   "default": 0.25,
+   "min": 0.0,
+   "max": 0.5,
+   "step": 0.01
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float2 center;\nuniform float speed;\nuniform float phase;\nuniform float scaleStep;\nuniform float twist;\nuniform float feather;\n\nhalf4 sampleTile(float2 uv, float2 safeSize) {\n    float2 mirrored = 1.0 - abs(mod(uv, 2.0) - 1.0);\n    return image.eval(clamp(mirrored * safeSize, float2(0.0), safeSize - 1.0));\n}\n\nhalf4 main(float2 coord) {\n    float2 safeSize = max(size, float2(1.0));\n    float2 p = coord / safeSize - center;\n    float logRatio = max(log(max(scaleStep, 1.05)), 0.05);\n    float progress = time * speed + phase;\n    float dist = max(length(p), 0.0005);\n    float logDist = log(dist);\n    float cycle = fract((logDist - progress * logRatio) / logRatio);\n    float zoomA = exp(cycle * logRatio);\n    float zoomB = exp((cycle - 1.0) * logRatio);\n    float twistRad = twist * 0.01745329;\n    float a1 = twistRad * cycle;\n    float a2 = twistRad * (cycle - 1.0);\n    float2 p1 = float2(p.x * cos(a1) - p.y * sin(a1), p.x * sin(a1) + p.y * cos(a1));\n    float2 p2 = float2(p.x * cos(a2) - p.y * sin(a2), p.x * sin(a2) + p.y * cos(a2));\n    float2 uvA = center + (p1 / max(zoomA, 0.001));\n    float2 uvB = center + (p2 / max(zoomB, 0.001));\n    half4 cA = sampleTile(uvA, safeSize);\n    half4 cB = sampleTile(uvB, safeSize);\n    float blend = smoothstep(0.0, max(feather, 0.001), cycle) * (1.0 - smoothstep(1.0 - max(feather, 0.001), 1.0, cycle));\n    return mix(cB, cA, half(blend));\n}\n"
+}

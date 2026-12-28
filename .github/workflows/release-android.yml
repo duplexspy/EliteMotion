@@ -1,0 +1,129 @@
+name: Release Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag name (for example elite-v6.0.0)
+        required: true
+        default: elite-v6.0.0
+  push:
+    tags:
+      - 'elite-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    container: debian:trixie
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      ANDROID_HOME: /opt/android-sdk
+      ANDROID_NDK: /opt/android-sdk/ndk/30.0.16248370
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Install build packages
+        working-directory: /
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            git ca-certificates curl unzip xz-utils bzip2 python3 \
+            build-essential clang lld ninja-build openjdk-21-jdk-headless gh
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          submodules: recursive
+
+      - name: Install Android SDK
+        run: |
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fsSL -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          echo '2d2d50857e4eb553af5a6dc3ad507a17adf43d115264b1afc116f95c92e5e258  /tmp/cmdline-tools.zip' | sha256sum -c -
+          unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools
+          mv /tmp/cmdline-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" "cmake;3.31.6" "ndk;30.0.16248370"
+
+      - name: Prepare source
+        run: |
+          rm -rf third_party/whisper.cpp/models third_party/whisper.cpp/examples third_party/whisper.cpp/bindings \
+                 third_party/ncnn/examples third_party/ncnn/benchmark third_party/ncnn/python third_party/ncnn/images
+          echo 'org.gradle.java.home=/usr/lib/jvm/java-21-openjdk-amd64' >> gradle.properties
+
+      - name: Build Skia
+        run: tools/build_skia.sh
+
+      - name: Build foss release APK
+        run: ./gradlew :app:assembleFossRelease --no-daemon
+
+      - name: Check unsigned APK packaging
+        run: python3 tools/apk_check.py --unsigned android/build/outputs/apk/foss/release/*.apk
+
+      - name: Sign APK for direct installation
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.tag }}" ]; then
+            TAG="${{ inputs.tag }}"
+          fi
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+          UNSIGNED="$(ls android/build/outputs/apk/foss/release/*.apk | head -n 1)"
+          OUT="EliteMotion-${TAG}-android-arm64.apk"
+          echo "APK_FILE=$OUT" >> "$GITHUB_ENV"
+          BT="$ANDROID_HOME/build-tools/37.0.0"
+          KS="/tmp/elitemotion.jks"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$KS"
+            PASS="$KEYSTORE_PASS"
+            ALIAS="${KEY_ALIAS:-elitemotion}"
+          else
+            PASS="elitemotion-release"
+            ALIAS="elitemotion"
+            keytool -genkeypair -v -keystore "$KS" -alias "$ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$PASS" -keypass "$PASS" \
+              -dname "CN=Elite Motion,O=Elite Motion,C=IN"
+          fi
+          "$BT/apksigner" sign \
+            --ks "$KS" \
+            --ks-key-alias "$ALIAS" \
+            --ks-pass "pass:$PASS" \
+            --key-pass "pass:$PASS" \
+            --v1-signing-enabled false \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --alignment-preserved true \
+            --out "$OUT" \
+            "$UNSIGNED"
+          rm -f "$KS"
+          "$BT/apksigner" verify --verbose "$OUT"
+          python3 tools/apk_check.py "$OUT"
+          ls -lh "$OUT"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: elite-motion-android-arm64-apk
+          path: EliteMotion-*-android-arm64.apk
+
+      - name: Publish GitHub Release
+        run: |
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$APK_FILE" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$APK_FILE" \
+              --title "Elite Motion $RELEASE_TAG" \
+              --notes "Elite Motion Android APK (arm64-v8a, Android 13+), built from AbsentMotion v6.0.0 with:
+          - Unrestricted unsigned & multi-language custom tools (JS/QuickJS full intrinsics/ES modules/async, WASM/WASI, Python 3.14, Shell) + in-app code/manifest editor & run logs
+          - Android MCP server (JSON-RPC 2.0 + base64 preview + OpenAI/Gemini schema export)
+          - Fully customizable layout, customizable timeline, and Laptop Landscape Mode
+          - Elite Motion rebrand with 5 switchable tactical soldier-badge icons + custom logo shortcut
+          - 20 added features (Property Expressions, Adjustment Layer, EQ Curve, Multi-Bus Audio Mixer, SRT/VTT Export & Transcript Editing, Smart Relink, Missing Font Search, Export Queue & Presets, Single-Layer/Freeze-Frame Export, Social Safe Zones, Live Color Scopes, Onion Skinning, Keyframe Batch Edit, Curve Library, Project Tags/Notes/Storyboard, Custom FPS for BPM, Shape-to-Path, 11 AE Effects, Phone Landscape & Keyboard Shortcuts, Marker Formats & Extend Layer)"
+          fi

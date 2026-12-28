@@ -1,0 +1,84 @@
+{
+ "id": "zap",
+ "name": "Zap",
+ "category": "procedural",
+ "description": "Draws an animated jagged energy bolt with a bright core and outer glow between two customizable endpoints.",
+ "params": [
+  {
+   "id": "start",
+   "label": "Start Point",
+   "type": "point",
+   "default": [0.15, 0.5]
+  },
+  {
+   "id": "end",
+   "label": "End Point",
+   "type": "point",
+   "default": [0.85, 0.5]
+  },
+  {
+   "id": "thickness",
+   "label": "Core Thickness",
+   "type": "float",
+   "default": 0.012,
+   "min": 0.002,
+   "max": 0.08,
+   "step": 0.001
+  },
+  {
+   "id": "glowSize",
+   "label": "Glow Size",
+   "type": "float",
+   "default": 0.06,
+   "min": 0.005,
+   "max": 0.25,
+   "step": 0.002
+  },
+  {
+   "id": "jaggedness",
+   "label": "Jaggedness",
+   "type": "float",
+   "default": 0.11,
+   "min": 0.0,
+   "max": 0.4,
+   "step": 0.005
+  },
+  {
+   "id": "speed",
+   "label": "Speed",
+   "type": "float",
+   "default": 12.0,
+   "min": 0.0,
+   "max": 40.0,
+   "step": 0.5
+  },
+  {
+   "id": "glowColor",
+   "label": "Glow Color",
+   "type": "color",
+   "default": "#38b6ff"
+  },
+  {
+   "id": "coreColor",
+   "label": "Core Color",
+   "type": "color",
+   "default": "#ffffff"
+  },
+  {
+   "id": "seed",
+   "label": "Seed",
+   "type": "float",
+   "default": 3.0,
+   "min": 0.0,
+   "max": 999.0,
+   "step": 1.0
+  },
+  {
+   "id": "composite",
+   "label": "Composite Over Layer",
+   "type": "switch",
+   "default": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float2 start;\nuniform float2 end;\nuniform float thickness;\nuniform float glowSize;\nuniform float jaggedness;\nuniform float speed;\nlayout(color) uniform half4 glowColor;\nlayout(color) uniform half4 coreColor;\nuniform float seed;\nuniform float composite;\n\nfloat hashZap(float2 p) {\n    float3 q = fract(float3(p, seed) * 0.1031);\n    q += dot(q, q.zyx + 31.32);\n    return fract((q.x + q.y) * q.z);\n}\n\nfloat fbmBolt(float u, float t) {\n    float val = 0.0;\n    float amp = 0.6;\n    float freq = 6.0;\n    for (int i = 0; i < 4; i++) {\n        float idx = floor(u * freq);\n        float f = fract(u * freq);\n        float n0 = hashZap(float2(idx, t + float(i) * 17.3)) - 0.5;\n        float n1 = hashZap(float2(idx + 1.0, t + float(i) * 17.3)) - 0.5;\n        float sm = f * f * (3.0 - 2.0 * f);\n        val += mix(n0, n1, sm) * amp;\n        freq *= 2.15;\n        amp *= 0.52;\n    }\n    return val;\n}\n\nhalf4 main(float2 coord) {\n    float2 safeSize = max(size, float2(1.0));\n    float aspect = safeSize.x / safeSize.y;\n    float2 uv = coord / safeSize;\n    float2 a = float2(start.x * aspect, start.y);\n    float2 b = float2(end.x * aspect, end.y);\n    float2 p = float2(uv.x * aspect, uv.y);\n    float2 ab = b - a;\n    float lenSq = max(dot(ab, ab), 0.0001);\n    float tSeg = clamp(dot(p - a, ab) / lenSq, 0.0, 1.0);\n    float2 perp = normalize(float2(-ab.y, ab.x) + float2(0.00001, 0.0));\n    float envelope = sin(tSeg * 3.1415926);\n    float tick = floor(time * speed);\n    float disp = fbmBolt(tSeg, tick) * jaggedness * envelope;\n    float2 boltPoint = a + ab * tSeg + perp * disp;\n    float d = length(p - boltPoint);\n    float core = smoothstep(thickness * 1.4, thickness * 0.15, d);\n    float glow = exp(-d / max(glowSize, 0.002));\n    float3 boltRgb = float3(glowColor.rgb) * glow + float3(coreColor.rgb) * core * 1.25;\n    float boltAlpha = clamp(glow * 0.85 + core, 0.0, 1.0);\n    half4 base = composite > 0.5 ? image.eval(coord) : half4(0.0);\n    float3 baseRgb = base.a > 0.0001 ? float3(base.rgb / base.a) : float3(0.0);\n    float outAlpha = clamp(float(base.a) + boltAlpha * (1.0 - float(base.a)), 0.0, 1.0);\n    float3 outRgb = clamp(baseRgb * float(base.a) + boltRgb * boltAlpha, 0.0, 1.0);\n    if (outAlpha <= 0.0001) return half4(0.0);\n    return half4(half3(outRgb), half(outAlpha));\n}\n"
+}

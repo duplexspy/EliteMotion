@@ -1,0 +1,63 @@
+{
+ "id": "tvdamage",
+ "name": "TV Damage",
+ "category": "distort",
+ "description": "Simulates analog broadcast interference with rolling tracking bars, horizontal scanline jitter, static snow, and chromatic drift.",
+ "params": [
+  {
+   "id": "damage",
+   "label": "Damage",
+   "type": "float",
+   "default": 0.45,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "snow",
+   "label": "Static Snow",
+   "type": "float",
+   "default": 0.25,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "scanlines",
+   "label": "Scanlines",
+   "type": "float",
+   "default": 0.35,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "chromaShift",
+   "label": "Color Drift",
+   "type": "float",
+   "default": 0.4,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "rollSpeed",
+   "label": "Tracking Speed",
+   "type": "float",
+   "default": 0.8,
+   "min": -4.0,
+   "max": 4.0,
+   "step": 0.05
+  },
+  {
+   "id": "seed",
+   "label": "Seed",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 999.0,
+   "step": 1.0
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float damage;\nuniform float snow;\nuniform float scanlines;\nuniform float chromaShift;\nuniform float rollSpeed;\nuniform float seed;\n\nfloat hashTv(float2 p) {\n    float3 q = fract(float3(p, seed) * 0.1031);\n    q += dot(q, q.zyx + 31.32);\n    return fract((q.x + q.y) * q.z);\n}\n\nhalf4 main(float2 coord) {\n    float2 safeSize = max(size, float2(1.0));\n    float2 uv = coord / safeSize;\n    float tick = floor(time * 24.0);\n    float barCenter = fract(time * rollSpeed * 0.35 + 0.2);\n    float barDist = abs(uv.y - barCenter);\n    barDist = min(barDist, 1.0 - barDist);\n    float trackingBar = smoothstep(0.11, 0.0, barDist);\n    float lineBucket = floor(coord.y / 3.0);\n    float lineNoise = (hashTv(float2(lineBucket, tick)) - 0.5) * 2.0;\n    float burst = step(0.88 - damage * 0.28, hashTv(float2(floor(uv.y * 16.0), tick * 1.7)));\n    float jitter = (lineNoise * 0.012 + burst * lineNoise * 0.065) * damage;\n    float rollWarp = trackingBar * sin(uv.y * 90.0 + time * 18.0) * 0.025 * damage;\n    float shift = (chromaShift * 0.008 + trackingBar * chromaShift * 0.016) * safeSize.x;\n    float2 baseCoord = float2((uv.x + jitter + rollWarp) * safeSize.x, coord.y);\n    float2 rCoord = clamp(baseCoord + float2(shift, 0.0), float2(0.0), safeSize - 1.0);\n    float2 gCoord = clamp(baseCoord, float2(0.0), safeSize - 1.0);\n    float2 bCoord = clamp(baseCoord - float2(shift, 0.0), float2(0.0), safeSize - 1.0);\n    half4 rc = image.eval(rCoord);\n    half4 gc = image.eval(gCoord);\n    half4 bc = image.eval(bCoord);\n    half alpha = max(max(rc.a, gc.a), bc.a);\n    if (alpha <= 0.0001) return half4(0.0);\n    float3 rgb = float3(unpremul(rc).r, unpremul(gc).g, unpremul(bc).b);\n    float scan = 1.0 - scanlines * 0.35 * (0.5 + 0.5 * sin(coord.y * 3.1415926));\n    float staticVal = (hashTv(floor(coord * 0.5) + float2(tick * 17.0, tick * 29.0)) - 0.5) * (snow * (0.55 + trackingBar * 0.9));\n    rgb = clamp(rgb * scan + staticVal + trackingBar * damage * 0.08, 0.0, 1.0);\n    return half4(half3(rgb) * alpha, alpha);\n}\n"
+}
