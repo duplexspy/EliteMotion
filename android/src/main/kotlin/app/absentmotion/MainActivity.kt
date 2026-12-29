@@ -556,6 +556,16 @@ class MainActivity : ComponentActivity() {
             app.absentmotion.platform.AppIconManager.pinCustomShortcut(ctx, label, bitmap, spec.cornerShape, spec.paddingFraction, spec.tintHex)
         }
         app.absentmotion.ui.home.BrandingSettingsBridge.resetToDefault = app.absentmotion.platform.AppIconManager::resetToDefault
+        app.absentmotion.ui.adaptive.DeskLayout.onLayoutChanged = { followScreenSize(resources.configuration) }
+        val appCtx = applicationContext
+        app.absentmotion.mcp.McpCloudflareBridge.snapshotProvider = {
+            val cfCfg = app.absentmotion.mcp.AndroidCloudflareTunnel.loadConfig(appCtx)
+            app.absentmotion.mcp.AndroidCloudflareTunnel.snapshot(appCtx, cfCfg)
+        }
+        app.absentmotion.mcp.McpCloudflareBridge.loadConfig = { app.absentmotion.mcp.AndroidCloudflareTunnel.loadConfig(appCtx) }
+        app.absentmotion.mcp.McpCloudflareBridge.saveConfig = { cfg -> app.absentmotion.mcp.AndroidCloudflareTunnel.saveConfig(appCtx, cfg) }
+        app.absentmotion.mcp.McpCloudflareBridge.onStart = { cfg, port -> app.absentmotion.mcp.AndroidCloudflareTunnel.start(appCtx, cfg, port) }
+        app.absentmotion.mcp.McpCloudflareBridge.onStop = { app.absentmotion.mcp.AndroidCloudflareTunnel.stop() }
     }
 
     private fun updateVisible() = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
@@ -1092,9 +1102,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun followScreenSize(config: Configuration) {
-        val tablet = isTablet(config.smallestScreenWidthDp)
-        val free = app.absentmotion.platform.Peripherals.landscapeFree(isInMultiWindowMode, tablet, settings.allowLandscape)
-        val wanted = if (free) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        val layoutPrefs = getSharedPreferences(app.absentmotion.ui.adaptive.LayoutStore.PREFS_NAME, MODE_PRIVATE)
+        val layoutCfg = app.absentmotion.ui.adaptive.LayoutStore.load(layoutPrefs)
+        app.absentmotion.ui.adaptive.DeskLayout.forceLaptop = layoutCfg.forceLandscapeLaptopMode
+        val wanted = if (layoutCfg.forceLandscapeLaptopMode) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            val tablet = isTablet(config.smallestScreenWidthDp)
+            val free = app.absentmotion.platform.Peripherals.landscapeFree(isInMultiWindowMode, tablet, settings.allowLandscape)
+            if (free) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
         if (requestedOrientation != wanted) requestedOrientation = wanted
     }
 
@@ -1216,6 +1233,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         ownSharedHooks()
+        followScreenSize(resources.configuration)
         Updater.resumed(this)
         androidx.core.app.NotificationManagerCompat.from(this).cancel(app.absentmotion.ui.home.UPDATED_NOTIFICATION_ID)
         engine.refreshMedia()

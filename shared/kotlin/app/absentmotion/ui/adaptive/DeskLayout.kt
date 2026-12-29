@@ -13,13 +13,18 @@ object DeskLayout {
 
     var always by globalState { mutableStateOf(false) }
 
+    var forceLaptop by globalState { mutableStateOf(false) }
+
     var keyboard by globalState { mutableStateOf(false) }
 
     var mouse by globalState { mutableStateOf(false) }
 
     var escaping = false
 
-    val on: Boolean get() = PlatformFeatures.desktop || always || detected && allowed
+    @Volatile
+    var onLayoutChanged: (() -> Unit)? = null
+
+    val on: Boolean get() = PlatformFeatures.desktop || always || forceLaptop || detected && allowed
 
     val keys: Boolean get() = PlatformFeatures.desktop || keyboard
 

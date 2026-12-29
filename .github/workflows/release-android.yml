@@ -115,10 +115,11 @@ jobs:
 
       - name: Publish GitHub Release
         run: |
-          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$APK_FILE" --clobber
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$APK_FILE" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$RELEASE_TAG" "$APK_FILE" \
+            gh release create "$RELEASE_TAG" "$APK_FILE" --repo "$GITHUB_REPOSITORY" \
               --title "Elite Motion $RELEASE_TAG" \
               --notes "Elite Motion Android APK (arm64-v8a, Android 13+), built from AbsentMotion v6.0.0 with:
           - Unrestricted unsigned & multi-language custom tools (JS/QuickJS full intrinsics/ES modules/async, WASM/WASI, Python 3.14, Shell) + in-app code/manifest editor & run logs

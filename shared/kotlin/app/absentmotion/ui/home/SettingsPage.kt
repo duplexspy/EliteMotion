@@ -54,6 +54,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -106,7 +107,35 @@ import app.absentmotion.ui.editor.LayoutCustomizerSheet
 import app.absentmotion.ui.editor.TimelineCustomizerSheet
 import app.absentmotion.ui.theme.Am
 import app.absentmotion.ui.theme.presence
+import app.absentmotion.ui.vfx.VfxCacheStatus
+import app.absentmotion.ui.vfx.VfxEditorScreen
+import app.absentmotion.ui.vfx.VfxEditorState
+import app.absentmotion.ui.vfx.VfxEmitterKind
+import app.absentmotion.ui.vfx.VfxPresetItem
+import app.absentmotion.ui.vfx.VfxQualityTier
+import app.absentmotion.vfx.EmitterConfig
+import app.absentmotion.vfx.EmitterType
+import app.absentmotion.vfx.ParticleProperties
+import app.absentmotion.vfx.PhysicsPipelineStepHook
+import app.absentmotion.vfx.Vec3
+import app.absentmotion.vfx.VfxColorStop
+import app.absentmotion.vfx.VfxEngine
+import app.absentmotion.vfx.VfxEngineBridge
+import app.absentmotion.vfx.VfxPresets
+import app.absentmotion.vfx.VfxQualityProfile
+import app.absentmotion.vfx.VfxSimulationConfig
+import app.absentmotion.vfx.physics.ForceParams
+import app.absentmotion.vfx.physics.PhysicsPipeline
+import app.absentmotion.vfx.physics.PipelineConfig
+import app.absentmotion.vfx.physics.PlaneCollider
+import app.absentmotion.vfx.physics.QualityTier
+import app.absentmotion.vfx.physics.SphereCollider
+import app.absentmotion.vfx.physics.WindConfig
+import app.absentmotion.vfx.physics.WindMode
 import java.io.File
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -173,6 +202,7 @@ internal fun SettingsPage(settings: AppSettings, onRestored: () -> Unit, onClose
     var appIconOpen by remember { mutableStateOf(false) }
     var layoutOpen by remember { mutableStateOf(false) }
     var timelineOpen by remember { mutableStateOf(false) }
+    var vfxOpen by remember { mutableStateOf(false) }
     val mainScroll = rememberScrollState()
     BackHandler { if (open != null) open = null else onClose() }
     fun choose(section: SettingsSection) {
@@ -202,6 +232,7 @@ internal fun SettingsPage(settings: AppSettings, onRestored: () -> Unit, onClose
                             onOpenAppIcon = { appIconOpen = true },
                             onOpenLayout = { layoutOpen = true },
                             onOpenTimeline = { timelineOpen = true },
+                            onOpenVfx = { vfxOpen = true },
                             onBack = { open = null },
                         )
                     }
@@ -212,8 +243,9 @@ internal fun SettingsPage(settings: AppSettings, onRestored: () -> Unit, onClose
         if (tools) app.absentmotion.ui.editor.panels.NativeOverlayLayer { CustomizeToolsSheet(settings) { tools = false } }
         if (mcpOpen) app.absentmotion.ui.editor.panels.NativeOverlayLayer { McpSettingsHost { mcpOpen = false } }
         if (appIconOpen) app.absentmotion.ui.editor.panels.NativeOverlayLayer { AppIconSettingsHost { appIconOpen = false } }
-        if (layoutOpen) app.absentmotion.ui.editor.panels.NativeOverlayLayer { LayoutCustomizerHost { layoutOpen = false } }
+        if (layoutOpen) app.absentmotion.ui.editor.panels.NativeOverlayLayer { LayoutCustomizerHost(settings) { layoutOpen = false } }
         if (timelineOpen) app.absentmotion.ui.editor.panels.NativeOverlayLayer { TimelineCustomizerHost { timelineOpen = false } }
+        if (vfxOpen) app.absentmotion.ui.editor.panels.NativeOverlayLayer { VfxStudioHost { vfxOpen = false } }
         if (help) app.absentmotion.ui.editor.panels.NativeOverlayLayer { HelpScreen { help = false } }
         if (about) app.absentmotion.ui.editor.panels.NativeOverlayLayer { AboutScreen(settings) { about = false } }
         if (crashLogs) app.absentmotion.ui.editor.panels.NativeOverlayLayer { CrashLogsScreen { crashLogs = false } }
@@ -426,6 +458,7 @@ private fun Page(
     onOpenAppIcon: () -> Unit,
     onOpenLayout: () -> Unit,
     onOpenTimeline: () -> Unit,
+    onOpenVfx: () -> Unit,
     onBack: () -> Unit,
 ) {
     val scroll = rememberScrollState()
@@ -501,7 +534,7 @@ private fun Page(
                         }
                     }
                     Appear(4) { CustomToolsSettingsCard(settings) }
-                    Appear(5) { EliteMotionSettingsCard(onOpenMcp, onOpenAppIcon, onOpenLayout, onOpenTimeline) }
+                    Appear(5) { EliteMotionSettingsCard(onOpenMcp, onOpenAppIcon, onOpenLayout, onOpenTimeline, onOpenVfx) }
                 }
                 SettingsSection.Tools, SettingsSection.Language -> Unit
             }
@@ -723,6 +756,7 @@ private fun EliteMotionSettingsCard(
     onOpenAppIcon: () -> Unit,
     onOpenLayout: () -> Unit,
     onOpenTimeline: () -> Unit,
+    onOpenVfx: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -740,6 +774,14 @@ private fun EliteMotionSettingsCard(
                     title = stringResource(R.string.mcp_settings_title),
                     summary = stringResource(R.string.mcp_settings_summary),
                     onClick = onOpenMcp,
+                )
+                BubbleDivider()
+                EliteLinkRow(
+                    iconName = "play",
+                    tint = Color(0xFFEC4899),
+                    title = "3D VFX Particle Studio",
+                    summary = "Simulate 3D particles, wind, collisions, liquids & fluids",
+                    onClick = onOpenVfx,
                 )
                 BubbleDivider()
                 EliteLinkRow(
@@ -1054,11 +1096,20 @@ private fun AppIconSettingsHost(onClose: () -> Unit) {
 }
 
 @Composable
-private fun LayoutCustomizerHost(onClose: () -> Unit) {
+private fun LayoutCustomizerHost(settings: AppSettings, onClose: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences(LayoutStore.PREFS_NAME, Context.MODE_PRIVATE) }
     var config by remember { mutableStateOf(LayoutStore.load(prefs)) }
     val copiedMsg = stringResource(R.string.layout_json_copied)
+    fun applyConfig(next: LayoutConfig): LayoutConfig {
+        val safe = next.validated()
+        config = safe
+        LayoutStore.save(prefs, safe)
+        settings.allowLandscape = safe.forceLandscapeLaptopMode || settings.allowLandscape
+        app.absentmotion.ui.adaptive.DeskLayout.forceLaptop = safe.forceLandscapeLaptopMode
+        app.absentmotion.ui.adaptive.DeskLayout.onLayoutChanged?.invoke()
+        return safe
+    }
     BackHandler(onBack = onClose)
     Box(
         Modifier
@@ -1078,9 +1129,7 @@ private fun LayoutCustomizerHost(onClose: () -> Unit) {
             LayoutCustomizerSheet(
                 config = config,
                 onConfigChange = { next: LayoutConfig ->
-                    val safe = next.validated()
-                    config = safe
-                    LayoutStore.save(prefs, safe)
+                    applyConfig(next)
                 },
                 onDismiss = onClose,
                 onExportJson = { json ->
@@ -1091,10 +1140,7 @@ private fun LayoutCustomizerHost(onClose: () -> Unit) {
                     Toast.makeText(context, copiedMsg, Toast.LENGTH_SHORT).show()
                 },
                 onImportJson = { raw ->
-                    val parsed = LayoutStore.deserialize(raw)
-                    config = parsed
-                    LayoutStore.save(prefs, parsed)
-                    parsed
+                    applyConfig(LayoutStore.deserialize(raw))
                 },
             )
         }
@@ -1134,4 +1180,262 @@ private fun TimelineCustomizerHost(onClose: () -> Unit) {
         }
     }
 }
+
+@Composable
+private fun VfxStudioHost(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val editorState = remember { VfxEditorState().apply { standalonePreview = false } }
+    val vfxEngine = remember { VfxEngine() }
+    val pipeline = remember {
+        PhysicsPipeline(
+            config = PipelineConfig(
+                requestedQuality = QualityTier.MEDIUM,
+                enableForces = true,
+                enableWind = true,
+                enableColliders = true,
+            ),
+        )
+    }
+    val stepHook = remember { PhysicsPipelineStepHook(pipeline) }
+    var activeSimId by remember { mutableStateOf("") }
+
+    fun mapEmitterKind(kind: VfxEmitterKind): EmitterType = when (kind) {
+        VfxEmitterKind.POINT -> EmitterType.POINT
+        VfxEmitterKind.LINE -> EmitterType.BOX
+        VfxEmitterKind.SPHERE -> EmitterType.SPHERE
+        VfxEmitterKind.BOX -> EmitterType.BOX
+        VfxEmitterKind.CONE -> EmitterType.CONE
+        VfxEmitterKind.RING -> EmitterType.SPHERE
+    }
+
+    fun mapQualityProfile(tier: VfxQualityTier): VfxQualityProfile = when (tier) {
+        VfxQualityTier.PREVIEW -> VfxQualityProfile.PREVIEW
+        VfxQualityTier.BALANCED -> VfxQualityProfile.BALANCED
+        VfxQualityTier.HIGH -> VfxQualityProfile.HIGH
+        VfxQualityTier.ULTRA -> VfxQualityProfile.ULTRA
+    }
+
+    fun mapPhysicsTier(tier: VfxQualityTier): QualityTier = when (tier) {
+        VfxQualityTier.PREVIEW -> QualityTier.LOW
+        VfxQualityTier.BALANCED -> QualityTier.MEDIUM
+        VfxQualityTier.HIGH -> QualityTier.HIGH
+        VfxQualityTier.ULTRA -> QualityTier.ULTRA
+    }
+
+    fun syncPhysicsFromState() {
+        val rad = editorState.windDirection * (PI.toFloat() / 180f)
+        pipeline.forces.params = ForceParams(
+            gravityX = editorState.gravityX,
+            gravityY = editorState.gravity,
+            gravityZ = editorState.gravityZ,
+            buoyancy = editorState.buoyancy,
+            linearDrag = editorState.drag,
+            turbulenceStrength = editorState.turbulence,
+            turbulenceFrequency = editorState.turbulenceFreq,
+            vorticityStrength = editorState.vortexStrength,
+        )
+        pipeline.wind.config = WindConfig(
+            mode = WindMode.DIRECTIONAL,
+            dirX = cos(rad),
+            dirY = 0f,
+            dirZ = sin(rad),
+            speed = editorState.windSpeed,
+            gustAmplitude = editorState.windGust,
+            turbulenceStrength = editorState.turbulence * 0.4f,
+        )
+        pipeline.colliders.clear()
+        if (editorState.collisionEnabled) {
+            pipeline.colliders.add(
+                PlaneCollider(
+                    pointY = 0f,
+                    normalY = 1f,
+                    friction = editorState.floorFriction,
+                    restitution = editorState.floorBounce,
+                ),
+            )
+            if (editorState.sphereColliderEnabled) {
+                pipeline.colliders.add(
+                    SphereCollider(
+                        centerY = editorState.sphereColliderRadius,
+                        radius = editorState.sphereColliderRadius,
+                        friction = editorState.floorFriction,
+                        restitution = editorState.floorBounce,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun pushSnapshot(fpsValue: Float) {
+        val sim = vfxEngine.getSimulation(activeSimId) ?: return
+        val snap = sim.buildRenderSnapshot()
+        val packed = VfxEngineBridge.packSnapshotForViewport(snap)
+        val memBytes = pipeline.lastTelemetry.memoryBytesUsed + snap.estimatedBytes()
+        editorState.updateSnapshot(
+            data = packed,
+            count = snap.count,
+            backendLabel = pipeline.capability.selectedBackend.displayName,
+            qualityLabel = pipeline.qualityResolution.actualQuality.displayName,
+            memoryMb = (memBytes / (1024f * 1024f)).coerceAtLeast(0.05f),
+            fpsValue = fpsValue,
+        )
+    }
+
+    fun rebuildSimulation(preset: VfxPresetItem) {
+        vfxEngine.clearAll()
+        val qProfile = mapQualityProfile(editorState.qualityProfile)
+        pipeline.updateRequestedQuality(mapPhysicsTier(editorState.qualityProfile))
+        syncPhysicsFromState()
+        val matched = VfxPresets.all().firstOrNull { it.id == preset.id }
+        val baseCfg = matched?.config ?: VfxSimulationConfig(
+            id = "",
+            name = preset.name,
+            category = app.absentmotion.vfx.VfxCategory.ENERGY_SCIFI,
+        )
+        val simCfg = baseCfg.copy(
+            id = "",
+            name = preset.name,
+            quality = qProfile,
+            maxParticles = minOf(qProfile.maxParticles, pipeline.qualityResolution.budget.maxParticles),
+            emitter = baseCfg.emitter.copy(
+                type = mapEmitterKind(editorState.emitterType),
+                ratePerSec = editorState.emissionRate,
+                speedMin = (editorState.initialSpeed * 0.65f).coerceAtLeast(0f),
+                speedMax = editorState.initialSpeed,
+                spreadAngleDeg = editorState.spreadAngleDeg,
+                radius = editorState.emitterRadius,
+            ),
+            properties = baseCfg.properties.copy(
+                lifetimeMin = (editorState.lifetimeSec * 0.7f).coerceAtLeast(0.1f),
+                lifetimeMax = editorState.lifetimeSec,
+                sizeMin = editorState.sizeEnd.coerceAtLeast(0.01f),
+                sizeMax = editorState.sizeStart.coerceAtLeast(0.02f),
+                drag = editorState.drag,
+                buoyancy = editorState.buoyancy,
+                turbulenceStrength = editorState.turbulence,
+                viscosity = editorState.viscosity,
+                collisionEnabled = editorState.collisionEnabled,
+                glowIntensity = editorState.glowIntensity,
+                colorOverLife = listOf(
+                    VfxColorStop(0f, editorState.primaryColorArgb),
+                    VfxColorStop(1f, editorState.secondaryColorArgb),
+                ),
+            ),
+        )
+        val sim = vfxEngine.createSimulation(simCfg, stepHook = stepHook)
+        activeSimId = sim.config.id
+        vfxEngine.step(activeSimId, 1f / 30f)
+        pushSnapshot(60f)
+    }
+
+    LaunchedEffect(Unit) {
+        editorState.onClose = onClose
+        editorState.onPresetSelected = { preset -> rebuildSimulation(preset) }
+        editorState.onQualityChanged = { tier ->
+            pipeline.updateRequestedQuality(mapPhysicsTier(tier))
+            if (activeSimId.isNotEmpty()) {
+                vfxEngine.updateQuality(activeSimId, mapQualityProfile(tier))
+                pushSnapshot(editorState.fps)
+            }
+        }
+        editorState.onParamsChanged = {
+            syncPhysicsFromState()
+            if (activeSimId.isNotEmpty()) {
+                vfxEngine.getSimulation(activeSimId)?.let { sim ->
+                    vfxEngine.updateEmitter(
+                        activeSimId,
+                        sim.config.emitter.copy(
+                            type = mapEmitterKind(editorState.emitterType),
+                            ratePerSec = editorState.emissionRate,
+                            speedMin = (editorState.initialSpeed * 0.65f).coerceAtLeast(0f),
+                            speedMax = editorState.initialSpeed,
+                            spreadAngleDeg = editorState.spreadAngleDeg,
+                            radius = editorState.emitterRadius,
+                        ),
+                    )
+                }
+            }
+        }
+        editorState.onReset = {
+            if (activeSimId.isNotEmpty()) {
+                vfxEngine.reset(activeSimId)
+                pipeline.reset()
+                pushSnapshot(editorState.fps)
+            }
+        }
+        editorState.onSeek = { timeMs ->
+            if (activeSimId.isNotEmpty()) {
+                vfxEngine.getSimulation(activeSimId)?.seek(timeMs / 1000f)
+                pushSnapshot(editorState.fps)
+            }
+        }
+        editorState.onBake = {
+            val id = activeSimId
+            if (id.isNotEmpty()) {
+                scope.launch(Dispatchers.Default) {
+                    val status = vfxEngine.bake(
+                        id = id,
+                        startSec = editorState.startMs / 1000f,
+                        endSec = editorState.endMs / 1000f,
+                        onProgress = { cur, total ->
+                            editorState.bakeProgress = cur.toFloat() / total.coerceAtLeast(1).toFloat()
+                        },
+                    )
+                    withContext(Dispatchers.Main) {
+                        editorState.baked = status != null && status.cachedFrames > 0
+                        editorState.bakeProgress = if (editorState.baked) 1f else 0f
+                        editorState.cacheStatus = if (editorState.baked) VfxCacheStatus.BAKED else VfxCacheStatus.EMPTY
+                    }
+                }
+            }
+        }
+        editorState.onClearCache = {
+            if (activeSimId.isNotEmpty()) {
+                vfxEngine.reset(activeSimId)
+                pipeline.reset()
+            }
+        }
+        editorState.onSaveToProject = {
+            Toast.makeText(context, "VFX simulation ready (${editorState.selectedPreset.name})", Toast.LENGTH_SHORT).show()
+        }
+        rebuildSimulation(editorState.selectedPreset)
+    }
+
+    LaunchedEffect(activeSimId, editorState.playing) {
+        if (activeSimId.isEmpty() || !editorState.playing) return@LaunchedEffect
+        var lastNanos = 0L
+        while (editorState.playing && activeSimId.isNotEmpty()) {
+            withFrameNanos { now ->
+                if (lastNanos == 0L) {
+                    lastNanos = now
+                } else {
+                    val dtSec = ((now - lastNanos) / 1_000_000_000f).coerceIn(1f / 120f, 1f / 15f)
+                    lastNanos = now
+                    vfxEngine.step(activeSimId, dtSec)
+                    val sim = vfxEngine.getSimulation(activeSimId)
+                    if (sim != null) {
+                        val ms = (sim.currentTimeSec * 1000f).toLong()
+                        if (ms > editorState.endMs) {
+                            if (editorState.looping) {
+                                vfxEngine.reset(activeSimId)
+                                editorState.currentMs = editorState.startMs
+                            } else {
+                                editorState.playing = false
+                                editorState.currentMs = editorState.endMs
+                            }
+                        } else {
+                            editorState.currentMs = ms.coerceIn(editorState.startMs, editorState.endMs)
+                        }
+                    }
+                    pushSnapshot((1f / dtSec).coerceIn(1f, 120f))
+                }
+            }
+        }
+    }
+
+    BackHandler(onBack = onClose)
+    VfxEditorScreen(state = editorState, modifier = Modifier.fillMaxSize())
+}
+
 

@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,18 +40,28 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.absentmotion.mcp.AndroidMcpTools
+import app.absentmotion.mcp.CloudflareTunnelSnapshot
 import app.absentmotion.mcp.McpAuth
+import app.absentmotion.mcp.McpCloudflareBridge
+import app.absentmotion.mcp.McpCloudflareConfig
 import app.absentmotion.mcp.McpCommandLogEntry
 import app.absentmotion.mcp.McpProtocolConstants
 import app.absentmotion.mcp.McpServerConfig
+import app.absentmotion.mcp.McpTunnelMode
+import app.absentmotion.mcp.publicHealthUrl
+import app.absentmotion.mcp.publicMcpUrl
+import app.absentmotion.mcp.publicSchemaUrl
 import app.absentmotion.platform.LocalContext
 import app.absentmotion.platform.Toast
 import app.absentmotion.ui.theme.Am
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -381,6 +392,12 @@ internal fun McpSettingsSheet(
             )
         }
 
+        McpCloudflareTunnelSection(
+            mcpRunning = running,
+            localPort = effectivePort,
+            onCopy = { label, value, message -> copyText(label, value, message) },
+        )
+
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -515,3 +532,432 @@ private fun McpActionChip(
         )
     }
 }
+
+@Composable
+private fun McpCloudflareTunnelSection(
+    mcpRunning: Boolean,
+    localPort: Int,
+    onCopy: (label: String, value: String, toastMessage: String) -> Unit,
+) {
+    var cfConfig by remember {
+        mutableStateOf(McpCloudflareBridge.loadConfig?.invoke() ?: McpCloudflareConfig())
+    }
+    var snapshot by remember {
+        mutableStateOf(McpCloudflareBridge.snapshotProvider?.invoke() ?: CloudflareTunnelSnapshot())
+    }
+    var revealCfToken by remember { mutableStateOf(false) }
+    var logsExpanded by remember { mutableStateOf(false) }
+    var localError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            McpCloudflareBridge.snapshotProvider?.invoke()?.let { latest ->
+                snapshot = latest
+            }
+            delay(1000L)
+        }
+    }
+
+    fun persistConfig(updated: McpCloudflareConfig) {
+        cfConfig = updated
+        McpCloudflareBridge.saveConfig?.invoke(updated)
+    }
+
+    fun refreshSnapshot() {
+        McpCloudflareBridge.snapshotProvider?.invoke()?.let { latest ->
+            snapshot = latest
+        }
+    }
+
+    val isActive = snapshot.running || snapshot.connecting
+    val statusLabel: String
+    val statusColor: Color
+    when {
+        !snapshot.binaryAvailable && !isActive -> {
+            statusLabel = "Unavailable"
+            statusColor = Color(0xFFD98A0B)
+        }
+        snapshot.connecting -> {
+            statusLabel = "Connecting"
+            statusColor = Color(0xFFD98A0B)
+        }
+        snapshot.running -> {
+            statusLabel = "Live HTTPS"
+            statusColor = Color(0xFF22A06B)
+        }
+        else -> {
+            statusLabel = "Off"
+            statusColor = Am.HomeDim
+        }
+    }
+
+    SectionTitle("Cloudflare Tunnel")
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Am.Card)
+            .border(1.dp, Am.HomeLine.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                Modifier.clip(RoundedCornerShape(999.dp))
+                    .background(statusColor.copy(alpha = 0.14f))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(statusColor))
+                Text(
+                    statusLabel,
+                    color = statusColor,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Text(
+                if (snapshot.binaryAvailable) "cloudflared ready" else "Binary missing",
+                color = Am.HomeMid,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Text(
+            if (snapshot.binaryAvailable && snapshot.binaryPath.isNotBlank()) {
+                "Binary: ${snapshot.binaryPath}"
+            } else {
+                "cloudflared not found. Install via Termux (pkg install cloudflared), place the binary in filesDir/mcp/cloudflared, or specify a custom path below."
+            },
+            color = if (snapshot.binaryAvailable) Am.HomeMid else Am.HomeDim,
+            fontSize = 11.sp,
+            fontFamily = if (snapshot.binaryAvailable) FontFamily.Monospace else FontFamily.Default,
+            lineHeight = 15.sp,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        val bannerError = localError?.takeIf { it.isNotBlank() } ?: snapshot.lastError.takeIf { it.isNotBlank() }
+        if (bannerError != null) {
+            Box(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFFD63A3A).copy(alpha = 0.12f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(bannerError, color = Color(0xFFD63A3A), fontSize = 12.sp, lineHeight = 16.sp)
+            }
+        }
+
+        Text("Tunnel Mode", color = Am.HomeDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            McpChoiceChip("Off", cfConfig.mode == McpTunnelMode.NONE, Modifier.weight(1f)) {
+                localError = null
+                persistConfig(cfConfig.copy(mode = McpTunnelMode.NONE, enabled = false))
+                if (isActive) {
+                    McpCloudflareBridge.onStop?.invoke()
+                    refreshSnapshot()
+                }
+            }
+            McpChoiceChip("Quick Tunnel", cfConfig.mode == McpTunnelMode.QUICK_TUNNEL, Modifier.weight(1f)) {
+                localError = null
+                persistConfig(cfConfig.copy(mode = McpTunnelMode.QUICK_TUNNEL))
+            }
+            McpChoiceChip("Named Tunnel", cfConfig.mode == McpTunnelMode.NAMED_TUNNEL, Modifier.weight(1f)) {
+                localError = null
+                persistConfig(cfConfig.copy(mode = McpTunnelMode.NAMED_TUNNEL))
+            }
+        }
+
+        if (cfConfig.mode == McpTunnelMode.QUICK_TUNNEL) {
+            Text(
+                "Starts a free temporary *.trycloudflare.com HTTPS URL forwarding to 127.0.0.1:$localPort.",
+                color = Am.HomeDim,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+            )
+        }
+
+        if (cfConfig.mode == McpTunnelMode.NAMED_TUNNEL) {
+            McpLabeledInputField(
+                label = "Tunnel Token",
+                value = cfConfig.tunnelToken,
+                placeholder = "Paste Cloudflare tunnel token",
+                secret = true,
+                revealed = revealCfToken,
+                onToggleReveal = { revealCfToken = !revealCfToken },
+                onValueChange = { next ->
+                    localError = null
+                    persistConfig(cfConfig.copy(tunnelToken = next))
+                },
+            )
+            McpLabeledInputField(
+                label = "Custom Hostname",
+                value = cfConfig.customHostname,
+                placeholder = "mcp.example.com",
+                onValueChange = { next ->
+                    localError = null
+                    persistConfig(cfConfig.copy(customHostname = next))
+                },
+            )
+        }
+
+        McpLabeledInputField(
+            label = "cloudflared Binary Path (Optional)",
+            value = cfConfig.cloudflaredPath,
+            placeholder = "/data/data/com.termux/files/usr/bin/cloudflared",
+            onValueChange = { next ->
+                localError = null
+                persistConfig(cfConfig.copy(cloudflaredPath = next))
+                refreshSnapshot()
+            },
+        )
+
+        SwitchRow(
+            label = "Auto-start with MCP",
+            checked = cfConfig.autoStartWithMcp,
+            enabled = cfConfig.mode != McpTunnelMode.NONE,
+            onChange = { checked ->
+                persistConfig(cfConfig.copy(autoStartWithMcp = checked))
+            },
+        )
+
+        if (!mcpRunning && !isActive && cfConfig.mode != McpTunnelMode.NONE) {
+            Text(
+                "Start the MCP Server above so the tunnel can forward traffic to a live local endpoint.",
+                color = Color(0xFFD98A0B),
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+            )
+        }
+
+        if (isActive) {
+            BigButton(
+                label = "Stop Tunnel",
+                modifier = Modifier.fillMaxWidth(),
+                primary = false,
+            ) {
+                localError = null
+                persistConfig(cfConfig.copy(enabled = false))
+                McpCloudflareBridge.onStop?.invoke()
+                refreshSnapshot()
+            }
+        } else {
+            BigButton(
+                label = "Start Tunnel",
+                modifier = Modifier.fillMaxWidth(),
+                primary = true,
+            ) {
+                if (cfConfig.mode == McpTunnelMode.NONE) {
+                    localError = "Select Quick Tunnel or Named Tunnel first."
+                    return@BigButton
+                }
+                val validationError = cfConfig.validate()
+                if (validationError != null) {
+                    localError = validationError
+                    return@BigButton
+                }
+                val startHandler = McpCloudflareBridge.onStart
+                if (startHandler == null) {
+                    localError = "Cloudflare tunnel service is not available on this platform."
+                    return@BigButton
+                }
+                localError = null
+                val updated = cfConfig.copy(enabled = true)
+                persistConfig(updated)
+                startHandler(updated, localPort)
+                refreshSnapshot()
+            }
+        }
+
+        if (snapshot.publicUrl.isNotBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text("Public HTTPS Endpoints", color = Am.HomeDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            val mcpUrl = publicMcpUrl(snapshot.publicUrl)
+            val schemaUrl = publicSchemaUrl(snapshot.publicUrl, "gemini")
+            val healthUrl = publicHealthUrl(snapshot.publicUrl)
+            if (mcpUrl.isNotBlank()) {
+                McpCopyableUrlRow("MCP", mcpUrl) {
+                    onCopy("Public MCP URL", mcpUrl, "HTTPS MCP URL copied")
+                }
+            }
+            if (schemaUrl.isNotBlank()) {
+                McpCopyableUrlRow("Gemini Schema", schemaUrl) {
+                    onCopy("Public Schema URL", schemaUrl, "HTTPS schema URL copied")
+                }
+            }
+            if (healthUrl.isNotBlank()) {
+                McpCopyableUrlRow("Health", healthUrl) {
+                    onCopy("Public Health URL", healthUrl, "HTTPS health URL copied")
+                }
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { logsExpanded = !logsExpanded }
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                "Tunnel Logs (${snapshot.logs.size})",
+                color = Am.HomeDim,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                if (logsExpanded) "Hide" else "Show",
+                color = Am.HomeAccent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+
+        if (logsExpanded) {
+            Box(
+                Modifier.fillMaxWidth()
+                    .heightIn(min = 56.dp, max = 180.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Am.HomePanel)
+                    .border(1.dp, Am.HomeLine.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                    .padding(10.dp),
+            ) {
+                if (snapshot.logs.isEmpty()) {
+                    Text(
+                        "No tunnel logs yet.",
+                        color = Am.HomeDim,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        snapshot.logs.forEach { line ->
+                            SelectionContainer {
+                                Text(
+                                    line,
+                                    color = Am.HomeMid,
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    lineHeight = 14.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun McpCopyableUrlRow(
+    label: String,
+    url: String,
+    onCopy: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(label, color = Am.HomeMid, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                Modifier.weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Am.HomePanel)
+                    .border(1.dp, Am.HomeLine.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 10.dp, vertical = 9.dp),
+            ) {
+                SelectionContainer {
+                    Text(
+                        url,
+                        color = Am.HomeInk,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                    )
+                }
+            }
+            McpActionChip("Copy", Modifier.width(64.dp), onClick = onCopy)
+        }
+    }
+}
+
+@Composable
+private fun McpLabeledInputField(
+    label: String,
+    value: String,
+    placeholder: String,
+    secret: Boolean = false,
+    revealed: Boolean = false,
+    onToggleReveal: (() -> Unit)? = null,
+    onValueChange: (String) -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(label, color = Am.HomeDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            if (secret && onToggleReveal != null) {
+                Text(
+                    if (revealed) "Hide" else "Reveal",
+                    Modifier.clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onToggleReveal)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    color = Am.HomeAccent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        Box(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(Am.HomePanel)
+                .border(1.dp, Am.HomeLine.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            if (value.isEmpty()) {
+                Text(
+                    placeholder,
+                    color = Am.HomeDim,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                visualTransformation = if (secret && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
+                textStyle = TextStyle(color = Am.HomeInk, fontSize = 12.sp, fontFamily = FontFamily.Monospace),
+                cursorBrush = SolidColor(Am.Accent),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+

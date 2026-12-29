@@ -972,6 +972,8 @@ class McpDispatcher(
     private val serverVersion: String = McpProtocolConstants.DEFAULT_SERVER_VERSION,
     private val maxLogEntries: Int = McpProtocolConstants.MAX_LOG_ENTRIES,
     private val onLogChange: ((List<McpCommandLogEntry>) -> Unit)? = null,
+    private val universalRegistry: McpRegistry? = null,
+    private val dispatchContextProvider: (() -> McpDispatchContext)? = null,
 ) {
     private val logSeq = AtomicLong(1)
     private val logLock = Any()
@@ -1060,9 +1062,12 @@ class McpDispatcher(
                 McpResponse.ok(request.id, JSONObject())
             }
             "tools/list" -> {
-                val toolsArr = JSONArray()
-                if (config.enabled) {
-                    for (tool in AndroidMcpTools.all) toolsArr.put(tool.toMcpJson())
+                val toolsArr = if (config.enabled) {
+                    universalRegistry?.toMcpToolsJson() ?: JSONArray().also { arr ->
+                        for (tool in AndroidMcpTools.all) arr.put(tool.toMcpJson())
+                    }
+                } else {
+                    JSONArray()
                 }
                 val res = JSONObject().put("tools", toolsArr)
                 recordLog("tools/list", null, "", client, true, System.currentTimeMillis() - start, "${toolsArr.length()} tools")
@@ -1082,7 +1087,8 @@ class McpDispatcher(
                 } else {
                     JSONObject()
                 }
-                if (AndroidMcpTools.find(toolName) == null) {
+                val knownInRegistry = universalRegistry?.resolveName(toolName) != null
+                if (!knownInRegistry && AndroidMcpTools.find(toolName) == null) {
                     recordLog("tools/call", toolName, summarize(args), client, false, System.currentTimeMillis() - start, "Unknown tool")
                     return McpResponse.fail(request.id, McpProtocolConstants.ERR_INVALID_PARAMS, "Unknown tool: $toolName")
                 }
@@ -1104,6 +1110,37 @@ class McpDispatcher(
     ): McpToolResult {
         val start = System.currentTimeMillis()
         val config = configProvider().sanitized()
+        val registry = universalRegistry
+        if (registry != null && registry.resolveName(name) != null) {
+            val result = try {
+                if (!config.enabled) {
+                    McpEnvelope.error(name, McpErrorCode.DISABLED, "MCP server is disabled.").toMcpToolResult()
+                } else {
+                    val baseCtx = dispatchContextProvider?.invoke() ?: McpDispatchContext()
+                    val ctx = baseCtx.copy(allowRemoteEdits = baseCtx.allowRemoteEdits && config.allowRemoteEdits)
+                    registry.dispatch(name, arguments, ctx).toMcpToolResult()
+                }
+            } catch (e: OutOfMemoryError) {
+                McpEnvelope.error(name, McpErrorCode.INTERNAL_ERROR, "The device ran out of memory.").toMcpToolResult()
+            } catch (e: Throwable) {
+                McpEnvelope.fromException(name, e).toMcpToolResult()
+            }
+            val detail = if (result.isError) {
+                (result.content.firstOrNull() as? McpContent.Text)?.text ?: "error"
+            } else {
+                "ok"
+            }
+            recordLog(
+                method = "tools/call",
+                toolName = name,
+                argsSummary = summarize(arguments),
+                client = client,
+                ok = !result.isError,
+                durationMs = System.currentTimeMillis() - start,
+                detail = detail,
+            )
+            return result
+        }
         val tool = AndroidMcpTools.find(name)
             ?: return McpToolResult.error("Unknown tool: $name")
         val result = try {
@@ -1233,12 +1270,36 @@ class McpDispatcher(
         return handler.latestPreview(config.previewMaxSide, config.previewQuality)?.bytes
     }
 
-    fun schemaJson(serverUrl: String, format: String? = null): JSONObject = when (format?.lowercase()) {
-        "openai" -> AndroidMcpTools.exportOpenAiToolsJson()
-        "gemini" -> AndroidMcpTools.exportGeminiDeclarationsJson()
-        "openapi" -> AndroidMcpTools.exportOpenApiSchemaJson(serverUrl)
-        "mcp" -> AndroidMcpTools.exportMcpToolsJson()
-        else -> AndroidMcpTools.exportCombinedSchemaJson(serverUrl)
+    fun schemaJson(serverUrl: String, format: String? = null): JSONObject {
+        val registry = universalRegistry
+        if (registry != null) {
+            return when (format?.lowercase()) {
+                "openai" -> JSONObject()
+                    .put("format", "openai-tools")
+                    .put("tools", registry.toOpenAiToolsJson())
+                "gemini" -> JSONObject()
+                    .put("format", "gemini-function-declarations")
+                    .put("functionDeclarations", registry.toGeminiFunctionsJson())
+                "openapi" -> AndroidMcpTools.exportOpenApiSchemaJson(serverUrl)
+                "mcp" -> JSONObject().put("tools", registry.toMcpToolsJson())
+                else -> JSONObject()
+                    .put("serverName", McpProtocolConstants.SERVER_NAME)
+                    .put("protocolVersion", McpProtocolConstants.DEFAULT_VERSION)
+                    .put("endpoint", serverUrl)
+                    .put("commandCount", registry.size())
+                    .put("mcp", JSONObject().put("tools", registry.toMcpToolsJson()))
+                    .put("openai", JSONObject().put("format", "openai-tools").put("tools", registry.toOpenAiToolsJson()))
+                    .put("gemini", JSONObject().put("format", "gemini-function-declarations").put("functionDeclarations", registry.toGeminiFunctionsJson()))
+                    .put("openapi", AndroidMcpTools.exportOpenApiSchemaJson(serverUrl))
+            }
+        }
+        return when (format?.lowercase()) {
+            "openai" -> AndroidMcpTools.exportOpenAiToolsJson()
+            "gemini" -> AndroidMcpTools.exportGeminiDeclarationsJson()
+            "openapi" -> AndroidMcpTools.exportOpenApiSchemaJson(serverUrl)
+            "mcp" -> AndroidMcpTools.exportMcpToolsJson()
+            else -> AndroidMcpTools.exportCombinedSchemaJson(serverUrl)
+        }
     }
 
     private fun summarize(obj: JSONObject): String {
