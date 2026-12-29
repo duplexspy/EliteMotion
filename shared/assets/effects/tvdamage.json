@@ -1,7 +1,7 @@
 {
  "id": "tvdamage",
  "name": "TV Damage",
- "category": "distort",
+ "category": "elitemotion",
  "description": "Simulates analog broadcast interference with rolling tracking bars, horizontal scanline jitter, static snow, and chromatic drift.",
  "params": [
   {

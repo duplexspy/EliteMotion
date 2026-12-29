@@ -1,7 +1,7 @@
 {
  "id": "tiltshift",
  "name": "Tilt-Shift",
- "category": "blur",
+ "category": "elitemotion",
  "description": "Simulates a miniature shallow depth-of-field look by keeping a configurable focus band sharp and smoothly blurring areas outside it.",
  "params": [
   {

@@ -1,7 +1,7 @@
 {
  "id": "trails",
  "name": "Trails",
- "category": "other",
+ "category": "elitemotion",
  "description": "Creates directional, radial, or zoom ghost trails with exponential falloff and optional color tinting.",
  "params": [
   {

@@ -143,13 +143,23 @@ import app.absentmotion.ui.adaptive.AdaptiveWindow
 import app.absentmotion.ui.adaptive.LocalAdaptiveSpace
 import app.absentmotion.ui.adaptive.adaptiveWindowIsWide
 import app.absentmotion.platform.sheetDialogProperties
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import app.absentmotion.export.ExportPresets
+import app.absentmotion.export.ExportQueue
 import app.absentmotion.library.AppSettings
+import app.absentmotion.library.ColorLabel
 import app.absentmotion.library.CommunityInfo
 import app.absentmotion.library.Folder
 import app.absentmotion.library.Folders
 import app.absentmotion.library.ImportReport
 import app.absentmotion.library.ProjectInfo
+import app.absentmotion.library.ProjectMeta
+import app.absentmotion.library.ProjectMetaStore
 import app.absentmotion.library.ProjectStore
+import app.absentmotion.library.StoryboardFrame
+import app.absentmotion.ui.export.ExportQueueSheet
+import java.io.File
 import app.absentmotion.ui.editor.ChromeIcons
 import app.absentmotion.ui.editor.LocalTablet
 import app.absentmotion.ui.editor.LocalWide
@@ -260,10 +270,32 @@ fun HomeScreen(
     app.absentmotion.platform.BackHandler(openFolder != null && page == 0) { folders.open = null }
     app.absentmotion.platform.BackHandler(search != null) { search = null }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { store.purgeTrash(context.getExternalFilesDir(null)?.resolve("ai")) } } }
+    val metaFile = remember(context) { File(context.filesDir, ProjectMetaStore.FILE) }
+    var metaMap by remember { mutableStateOf<Map<String, ProjectMeta>>(emptyMap()) }
+    var metaTarget by remember { mutableStateOf<ProjectInfo?>(null) }
+    var showStoryboard by remember { mutableStateOf(false) }
+    var showExportQueue by remember { mutableStateOf(false) }
+    val exportQueue = remember { ExportQueue() }
+    val exportQueuePrefs = remember(context) { context.getSharedPreferences("export_queue", android.content.Context.MODE_PRIVATE) }
+    var exportQueueVersion by remember { mutableIntStateOf(0) }
+    LaunchedEffect(exportQueuePrefs) {
+        exportQueuePrefs.getString("jobs", null)?.let { exportQueue.restore(it) }
+        exportQueueVersion++
+    }
+    fun mutateExportQueue(block: ExportQueue.() -> Unit) {
+        exportQueue.block()
+        exportQueuePrefs.edit().putString("jobs", exportQueue.toJson()).apply()
+        exportQueueVersion++
+    }
     var showTrash by remember { mutableStateOf(false) }
     val hasTrash by androidx.compose.runtime.produceState(false, version, changes) { value = withContext(Dispatchers.IO) { store.hasTrash } }
     if (showTrash) RecentlyDeletedDialog(store, { showTrash = false }) { version++ }
-    LaunchedEffect(version, changes) { projects = withContext(Dispatchers.IO) { store.list(includeDamaged = true) }; projectStamp[0] = store.folderStamp(); loaded = true }
+    LaunchedEffect(version, changes) {
+        projects = withContext(Dispatchers.IO) { store.list(includeDamaged = true) }
+        metaMap = withContext(Dispatchers.IO) { ProjectMetaStore.load(metaFile) }
+        projectStamp[0] = store.folderStamp()
+        loaded = true
+    }
     val list = remember(projects, tab, query, folders.all, openFolder) { homeList(projects, tab == 1, query, folders.all, openFolder) }
     val shown = list.shown
     LaunchedEffect(shown) { if (chosen.isNotEmpty()) chosen = chosen.filterTo(LinkedHashSet()) { id -> shown.any { it.id == id } } }
@@ -353,12 +385,16 @@ fun HomeScreen(
                         onRecentlyDeleted = { showTrash = true },
                         hasTrash = hasTrash,
                         below = if (hasFolders || movePill) 72.dp else 28.dp,
+                        metaMap = metaMap,
+                        onEditMeta = { metaTarget = it },
+                        onStoryboard = { showStoryboard = true },
+                        onExportQueue = { showExportQueue = true },
                     )
                 }
                 Spacer(Modifier.height(if (HomeChrome.systemBar) navInset + 72.dp else BarHeight + navInset))
             }
             val goPage = { it: Int -> page = it; folders.open = null; if (it >= 2) search = null; if (it != 2) customizingTools = false }
-            val covered = settingsOpen || creating || drawer.isOpen || drawer.targetValue == DrawerValue.Open || chosen.isNotEmpty() || deletingMany != null || toReport.isNotEmpty() || customizingTools || asks.busy
+            val covered = settingsOpen || creating || drawer.isOpen || drawer.targetValue == DrawerValue.Open || chosen.isNotEmpty() || deletingMany != null || toReport.isNotEmpty() || customizingTools || asks.busy || metaTarget != null || showStoryboard || showExportQueue
             DisposableEffect(covered) { HomeChrome.covered = covered; onDispose { HomeChrome.covered = false } }
             LaunchedEffect(HomeChrome.newAsked) { if (HomeChrome.newAsked) { HomeChrome.newAsked = false; newProject() } }
             LaunchedEffect(HomeChrome.settingsAsked) {
@@ -404,6 +440,65 @@ fun HomeScreen(
                 }
             })
             Presence(settingsOpen) { SettingsPage(settings, onRestored = { version++ }) { settingsOpen = false } }
+            metaTarget?.let { target ->
+                val initial = metaMap[target.id] ?: ProjectMetaStore.empty(target.id)
+                val suggested = remember(metaMap) { ProjectMetaStore.allTags(metaMap) }
+                ProjectMetaDialog(
+                    projectTitle = target.title,
+                    initial = initial,
+                    suggestedTags = suggested,
+                    onDismiss = { metaTarget = null },
+                    onSave = { updated ->
+                        val next = ProjectMetaStore.updated(metaMap, updated)
+                        metaMap = next
+                        if (updated.pinned != (target.id in settings.pinned)) {
+                            settings.togglePin(target.id)
+                        }
+                        metaTarget = null
+                        scope.launch {
+                            withContext(Dispatchers.IO) { ProjectMetaStore.save(metaFile, next) }
+                        }
+                    },
+                )
+            }
+            if (showStoryboard) {
+                StoryboardOverviewDialog(
+                    projects = projects.filter { !it.isElement },
+                    metaMap = metaMap,
+                    pinnedIds = settings.pinned,
+                    onOpen = { id ->
+                        showStoryboard = false
+                        onOpen(id)
+                    },
+                    onDismiss = { showStoryboard = false },
+                )
+            }
+            if (showExportQueue) {
+                val jobs = remember(exportQueueVersion) { exportQueue.jobs }
+                ExportQueueSheet(
+                    jobs = jobs,
+                    presets = ExportPresets.builtIn,
+                    onAddPreset = { preset ->
+                        val target = projects.firstOrNull { !it.isElement && !it.damaged } ?: projects.firstOrNull { !it.damaged }
+                        if (target != null) mutateExportQueue { enqueue(target.id, target.title, preset) }
+                    },
+                    onStartNext = {
+                        val next = exportQueue.nextPending()
+                        if (next != null) {
+                            mutateExportQueue { startNext() }
+                            showExportQueue = false
+                            onExport(next.projectId)
+                        }
+                    },
+                    onCancel = { id -> mutateExportQueue { cancel(id) } },
+                    onRetry = { id -> mutateExportQueue { retry(id) } },
+                    onMoveUp = { id -> mutateExportQueue { moveUp(id) } },
+                    onMoveDown = { id -> mutateExportQueue { moveDown(id) } },
+                    onRemove = { id -> mutateExportQueue { remove(id) } },
+                    onClearFinished = { mutateExportQueue { clearFinished() } },
+                    onDismiss = { showExportQueue = false },
+                )
+            }
         }
     }
 }
@@ -588,6 +683,10 @@ private fun ProjectsPane(
     onRecentlyDeleted: () -> Unit = {},
     hasTrash: Boolean = false,
     below: Dp = 28.dp,
+    metaMap: Map<String, ProjectMeta> = emptyMap(),
+    onEditMeta: (ProjectInfo) -> Unit = {},
+    onStoryboard: () -> Unit = {},
+    onExportQueue: () -> Unit = {},
 ) {
     val shown = list.shown
     val inside = openFolder?.takeIf { query.isBlank() }
@@ -645,6 +744,7 @@ private fun ProjectsPane(
             selected = info.id in chosen,
             onChoose = { menu = null; onChosen(if (info.id in chosen) chosen - info.id else chosen + info.id) },
             onMove = { menu = null; asks.moving = listOf(info) },
+            onEditMeta = { menu = null; onEditMeta(info) },
             place = if (query.isBlank()) null else folders.of(info)?.name,
             square = cards,
         )
@@ -679,7 +779,7 @@ private fun ProjectsPane(
             if (rows.isNotEmpty() || inside != null) {
                 Spacer(Modifier.height(13.dp))
                 val title = if (inside != null) inside.name else if (tab == 0) stringResource(R.string.home_your_projects) else null
-                ListHeader(title, byName, cards, { settings.homeCards = !cards }, onRecentlyDeleted, if (inside == null) null else { { onFolder(null) } }) { settings.sortBy = if (it) "name" else "date" }
+                ListHeader(title, byName, cards, { settings.homeCards = !cards }, onRecentlyDeleted, onStoryboard, onExportQueue, if (inside == null) null else { { onFolder(null) } }) { settings.sortBy = if (it) "name" else "date" }
             }
             if (settings.xmlUpload || (tab == 0 && onImportLink != null)) HomeImportRow(
                 tab == 1, onUpload.takeIf { settings.xmlUpload }, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).then(if (wide) WideCard else Modifier), onImportLink, settings.vibration,
@@ -878,7 +978,7 @@ private fun Chips(tab: Int, onTab: (Int) -> Unit, crisp: Boolean, onImportLink: 
 }
 
 @Composable
-private fun ListHeader(title: String?, byName: Boolean, cards: Boolean, onView: () -> Unit, onRecentlyDeleted: () -> Unit, onBack: (() -> Unit)?, onSort: (Boolean) -> Unit) {
+private fun ListHeader(title: String?, byName: Boolean, cards: Boolean, onView: () -> Unit, onRecentlyDeleted: () -> Unit, onStoryboard: () -> Unit, onExportQueue: () -> Unit, onBack: (() -> Unit)?, onSort: (Boolean) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = if (onBack == null) 16.dp else 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) BarButton(app.absentmotion.ui.export.ExportIcons.Back, stringResource(R.string.home_back), Modifier.size(48.dp), onClick = onBack)
@@ -902,6 +1002,8 @@ private fun ListHeader(title: String?, byName: Boolean, cards: Boolean, onView: 
             RefMenu(open, { open = false }, Am.Card, RoundedCornerShape(14.dp), Modifier.width(211.dp)) {
                 SortRow(stringResource(R.string.home_sort_name), byName) { open = false; onSort(true) }
                 SortRow(stringResource(R.string.home_sort_date), !byName) { open = false; onSort(false) }
+                MenuRow("Storyboard", HomeIcons.Squares, { open = false; onStoryboard() })
+                MenuRow("Export Queue", HomeIcons.Export, { open = false; onExportQueue() })
                 MenuRow(stringResource(R.string.home_recently_deleted), HomeIcons.Delete, { open = false; onRecentlyDeleted() })
             }
         }
@@ -944,6 +1046,7 @@ private fun ProjectCard(
     onMove: () -> Unit = {},
     place: String? = null,
     square: Boolean = false,
+    onEditMeta: () -> Unit = {},
 ) {
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val pick = remember { HoldPick() }
@@ -1003,6 +1106,7 @@ private fun ProjectCard(
                 MenuRow(stringResource(if (info.isElement) R.string.home_delete_asset else R.string.delete), HomeIcons.Delete, onDelete, pick)
                 MenuRow(stringResource(R.string.home_select), HomeIcons.Select, onChoose, pick)
                 MenuRow(stringResource(if (pinned) R.string.home_unpin else R.string.home_pin), HomeIcons.Pin, onPin, pick)
+                MenuRow("Tags, Notes & Pin", HomeIcons.Pin, onEditMeta, pick)
                 MenuRow(stringResource(R.string.home_move_to_folder), HomeIcons.Folder, onMove, pick)
             }
         }
@@ -1372,3 +1476,49 @@ private object MenuPosition : PopupPositionProvider {
         return IntOffset(x, y)
     }
 }
+
+@Composable
+private fun StoryboardOverviewDialog(
+    projects: List<ProjectInfo>,
+    metaMap: Map<String, ProjectMeta>,
+    pinnedIds: Set<String>,
+    onOpen: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val byIndex = remember(projects, metaMap, pinnedIds) {
+        projects.sortedByDescending { it.id in pinnedIds || metaMap[it.id]?.pinned == true }
+    }
+    val frames = remember(byIndex, metaMap, pinnedIds) {
+        byIndex.mapIndexed { idx, p ->
+            val tags = metaMap[p.id]?.tags.orEmpty()
+            val label = buildString {
+                if (p.id in pinnedIds || metaMap[p.id]?.pinned == true) append("★ ")
+                append(p.title)
+                if (tags.isNotEmpty()) append(" · ${tags.joinToString(", ")}")
+            }
+            StoryboardFrame(timeMs = idx * 1000, label = label)
+        }
+    }
+    AppDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Storyboard", color = Am.OnDark) },
+        text = {
+            if (frames.isEmpty()) {
+                Text("No projects yet.", color = Am.HomeDim, fontSize = 14.sp)
+            } else {
+                StoryboardView(
+                    frames = frames,
+                    layout = StoryboardLayout.Grid,
+                    onSelectFrame = { frame ->
+                        val idx = frame.timeMs / 1000
+                        byIndex.getOrNull(idx)?.let { onOpen(it.id) }
+                    },
+                    modifier = Modifier.heightIn(max = 360.dp),
+                )
+            }
+        },
+        confirmButton = { DialogPill("Close", onClick = onDismiss) },
+        containerColor = Am.Field,
+    )
+}
+

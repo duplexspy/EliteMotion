@@ -95,7 +95,7 @@
     <string name="export_template_failed">템플릿으로 사본을 저장하지 못했습니다. 저장 공간을 확보하세요.</string>
     <string name="also_keeps_the_project_with_its">프로젝트와 미디어를 이 기기의 템플릿에도 저장합니다. 템플릿에서 열어 미디어를 교체하고 새 프로젝트를 만들 수 있습니다.</string>
     <string name="template">템플릿</string>
-    <string name="one_absproj_package_with_the_project">프로젝트와 사용된 원본 미디어가 포함된 .absproj 패키지 하나를 Documents/AbsentMotion 또는 번들 폴더에 저장합니다. 백업으로 보관하거나 프로젝트를 다른 휴대전화로 옮길 때 사용하세요.</string>
+    <string name="one_absproj_package_with_the_project">프로젝트와 사용된 원본 미디어가 포함된 .absproj 패키지 하나를 Documents/Elite Motion 또는 번들 폴더에 저장합니다. 백업으로 보관하거나 프로젝트를 다른 휴대전화로 옮길 때 사용하세요.</string>
     <string name="project_bundle">프로젝트 번들</string>
     <string name="bundle_community">커뮤니티 번들</string>
     <string name="bundle_community_note">제목, 프로젝트의 썸네일, 설명, 태그와 이름을 추가하여 커뮤니티와 공유할 수 있습니다.</string>
@@ -159,7 +159,7 @@
     <string name="settings_media">미디어 엔진</string>
     <string name="settings_media_standard">기본</string>
     <string name="settings_media_ffamp">FFamp</string>
-    <string name="settings_media_hint">FFamp는 동영상과 소리를 위한 AbsentMotion 자체 엔진입니다. 더 빠르고 더 많은 파일 형식을 열 수 있습니다. 기본은 휴대폰 자체 디코더를 사용합니다. 변경 사항은 다음에 AbsentMotion을 시작할 때 적용됩니다.</string>
+    <string name="settings_media_hint">FFamp는 동영상과 소리를 위한 Elite Motion 자체 엔진입니다. 더 빠르고 더 많은 파일 형식을 열 수 있습니다. 기본은 휴대폰 자체 디코더를 사용합니다. 변경 사항은 다음에 AbsentMotion을 시작할 때 적용됩니다.</string>
     <string name="playback_resampling">재생 리샘플링</string>
     <string name="settings">설정</string>
     <string name="your_video_ended_early_so_its">동영상이 일찍 끝나 마지막 프레임이 유지됩니다.\n더 자연스러운 결과를 얻으려면 더 긴 클립으로 교체하세요.</string>
@@ -344,7 +344,7 @@
     <string name="update_check_on_open">앱을 열 때마다 새 버전 확인</string>
     <string name="update_check_note">GitHub에서 최신 버전 번호만 확인합니다.</string>
     <string name="update_check_now">업데이트 확인</string>
-    <string name="update_available">AbsentMotion %1$s을(를) 사용할 수 있습니다</string>
+    <string name="update_available">Elite Motion %1$s을(를) 사용할 수 있습니다</string>
     <string name="update_download">다운로드</string>
     <string name="update_later">나중에</string>
     <string name="update_latest">최신 버전을 사용 중입니다</string>
@@ -371,7 +371,7 @@
     <string name="update_waiting">Android의 업데이트 설치 대기 중</string>
     <string name="update_install">설치</string>
     <string name="update_notify_channel">앱 업데이트</string>
-    <string name="update_notify_done">AbsentMotion %1$s 설치가 완료되었습니다. 탭하여 여세요.</string>
+    <string name="update_notify_done">Elite Motion %1$s 설치가 완료되었습니다. 탭하여 여세요.</string>
     <string name="update_not_installed">업데이트가 설치되지 않았습니다. 지금 또는 나중에 설치할 수 있습니다.</string>
     <string name="update_stopped">업데이트가 중단되었습니다</string>
     <string name="update_err_offline">오프라인 상태입니다. 인터넷에 연결하고 다시 시도하세요.</string>
@@ -380,11 +380,11 @@
     <string name="update_err_server">GitHub에서 업데이트를 보내지 않았습니다 (오류 %1$s). 나중에 다시 시도하세요.</string>
     <string name="update_err_storage">저장 공간이 부족합니다. 업데이트하려면 약 %1$s의 여유 공간이 필요합니다.</string>
     <string name="update_err_checksum">다운로드한 파일이 릴리스에 게시된 체크섬과 일치하지 않아 삭제되었습니다.</string>
-    <string name="update_err_manifest">이 업데이트에는 서명된 릴리스 목록이 없거나 더 새로운 업데이터가 필요해서 다운로드하지 않았습니다. AbsentMotion 웹사이트에서 받으세요.</string>
+    <string name="update_err_manifest">이 업데이트에는 서명된 릴리스 목록이 없거나 더 새로운 업데이터가 필요해서 다운로드하지 않았습니다. Elite Motion 웹사이트에서 받으세요.</string>
     <string name="update_err_no_checksum">이 파일의 체크섬이 릴리스에 없어 다운로드하지 않았습니다.</string>
-    <string name="update_err_untrusted">다운로드가 AbsentMotion 릴리스 외부 주소로 리디렉션되어 중단되었습니다.</string>
+    <string name="update_err_untrusted">다운로드가 Elite Motion 릴리스 외부 주소로 리디렉션되어 중단되었습니다.</string>
     <string name="update_err_signature">이 업데이트는 설치된 앱과 다른 키로 서명되어 교체할 수 없습니다. 변경된 내용은 없습니다.</string>
-    <string name="update_err_wrong_app">다운로드한 파일이 이 앱에 맞는 AbsentMotion 버전이 아니어서 설치되지 않았습니다.</string>
+    <string name="update_err_wrong_app">다운로드한 파일이 이 앱에 맞는 Elite Motion 버전이 아니어서 설치되지 않았습니다.</string>
     <string name="update_err_not_newer">다운로드한 파일이 설치된 앱보다 최신 버전이 아니어서 설치되지 않았습니다.</string>
     <string name="update_err_file">이 기기에 업데이트를 저장하지 못했습니다.</string>
     <string name="update_err_install">Android에서 업데이트를 설치하지 못했습니다.</string>
@@ -394,7 +394,7 @@
     <string name="update_err_removed">다운로드한 업데이트가 기기에 더 이상 없어 설치되지 않았습니다. 다시 시도하여 다운로드하세요.</string>
     <string name="update_err_interrupted">AbsentMotion이 종료되어 업데이트가 완료되지 않았습니다. 다시 시도하면 중단된 부분부터 이어집니다.</string>
     <string name="update_reconnecting">연결이 끊어졌습니다. 다시 시도 중…</string>
-    <string name="update_external">이 앱은 AbsentMotion GitHub 릴리스에서 받은 버전이 아니므로 자체 업데이트할 수 없습니다. 앱을 설치한 곳에서 업데이트를 받으세요.</string>
+    <string name="update_external">이 앱은 Elite Motion GitHub 릴리스에서 받은 버전이 아니므로 자체 업데이트할 수 없습니다. 앱을 설치한 곳에서 업데이트를 받으세요.</string>
     <string name="update_metered">모바일 데이터와 같은 종량제 연결입니다. 다운로드 시 데이터가 소진될 수 있습니다.</string>
     <string name="theme_select">테마 선택</string>
     <string name="theme_system">시스템 기본값</string>
@@ -508,7 +508,7 @@
     <string name="library_err_xml_large">파일이 너무 커서 열 수 없습니다 (16 MB 초과)</string>
     <string name="library_err_project_too_large">이 프로젝트는 너무 큽니다 (프로젝트 데이터 %1$s MB 초과)</string>
     <string name="library_err_media_large">패키지가 너무 큽니다 (미디어가 %1$s MB 초과)</string>
-    <string name="library_err_not_backup">AbsentMotion 백업 파일이 아닙니다.</string>
+    <string name="library_err_not_backup">Elite Motion 백업 파일이 아닙니다.</string>
     <string name="library_err_backup_project_large">백업에 있는 프로젝트가 너무 큽니다.</string>
     <string name="library_err_backup_changed">이 백업 파일은 생성 후 변경되어 안전하게 복원할 수 없습니다. 원본 백업 파일을 복원하세요.</string>
     <string name="library_err_backup_damaged">백업 파일이 손상되어 복원할 수 없습니다. 라이브러리는 변경되지 않았습니다.</string>
@@ -900,7 +900,7 @@
     <string name="backup_error_generic">문제가 발생했습니다: %1$s. 남은 저장 공간을 확인하고 다시 시도하세요.</string>
     <string name="backup_no_space">백업할 저장 공간이 부족합니다. 약 %1$s이(가) 필요합니다.</string>
     <string name="backup_saved_in_app">파일 앱의 %1$s에 저장했습니다. AbsentMotion을 삭제하면 이 백업도 삭제되니 컴퓨터나 클라우드에 복사해 두세요.</string>
-    <string name="backup_saved">Documents/AbsentMotion/%1$s에 저장했습니다. AbsentMotion을 삭제해도 이 휴대전화에 남아 있습니다. 안전하게 보관하려면 컴퓨터나 클라우드 저장소에 복사하세요.</string>
+    <string name="backup_saved">Documents/Elite Motion/%1$s에 저장했습니다. AbsentMotion을 삭제해도 이 휴대전화에 남아 있습니다. 안전하게 보관하려면 컴퓨터나 클라우드 저장소에 복사하세요.</string>
     <string name="backup_restore_no_space">이 백업을 복원할 저장 공간이 부족합니다. 약 %1$s이(가) 필요합니다.</string>
     <string name="backup_open_failed">이 파일을 열 수 없습니다.</string>
     <string name="backup_restored">%1$s을(를) 복원했습니다.</string>
@@ -1352,7 +1352,7 @@
     <string name="brushes_builtin">기본 제공</string>
     <string name="brushes_installed">설치됨</string>
     <string name="brushes_none_installed">아직 추가된 브러시가 없습니다. 브러시 파일을 가져오거나 커뮤니티에서 추가하세요.</string>
-    <string name="brushes_formats">가져올 수 있는 브러시 파일: AbsentMotion(.ambrush), Photoshop(.abr, 이미지 팁), Procreate(.brush, .brushset), Krita(.kpp, .bundle), GIMP(.gbr, .gih, .vbr), MyPaint(.myb), 그리고 브러시 팁으로 쓸 수 있는 모든 PNG, JPEG, WebP 이미지.</string>
+    <string name="brushes_formats">가져올 수 있는 브러시 파일: Elite Motion(.ambrush), Photoshop(.abr, 이미지 팁), Procreate(.brush, .brushset), Krita(.kpp, .bundle), GIMP(.gbr, .gih, .vbr), MyPaint(.myb), 그리고 브러시 팁으로 쓸 수 있는 모든 PNG, JPEG, WebP 이미지.</string>
     <string name="brushes_community_note">커뮤니티 브러시는 인터넷을 통해 GitHub에서 불러옵니다. 연결을 누르기 전에는 아무것도 불러오지 않습니다.</string>
     <string name="brushes_community_empty">아직 커뮤니티 브러시가 없습니다.</string>
     <string name="brushes_community_failed">커뮤니티 브러시를 불러올 수 없습니다. 연결을 확인하고 다시 시도하세요.</string>
@@ -2942,7 +2942,7 @@
     <string name="desk_quit_body">지금 AbsentMotion을 닫으면 내보내기가 중단됩니다. 작은 창에서 내보내기를 계속하고 완료 후 종료할 수도 있습니다.</string>
     <string name="desk_quit_keep">내보내기 계속</string>
     <string name="desk_quit_stop">취소하고 종료</string>
-    <string name="desk_export_open_app">AbsentMotion 표시</string>
+    <string name="desk_export_open_app">Elite Motion 표시</string>
     <string name="desk_export_quit">종료</string>
     <string name="desk_update_ready">업데이트 준비 완료</string>
     <string name="desk_update_ready_body">다운로드한 파일을 릴리스와 함께 공개된 체크섬으로 확인했습니다. 계속하려면 설치 프로그램을 여세요. 설치 프로그램에서 확인하기 전까지는 아무것도 설치되지 않습니다.</string>
@@ -2950,7 +2950,7 @@
     <string name="desk_update_open_failed">설치 프로그램을 열 수 없습니다. %1$s에 저장되어 있습니다.</string>
     <string name="desk_update_opened_title">설치 프로그램이 열렸습니다</string>
     <string name="desk_update_opened_body">설치 프로그램이 AbsentMotion을 교체할 수 있도록 종료하세요. 열려 있는 프로젝트는 먼저 저장됩니다.</string>
-    <string name="desk_update_quit">AbsentMotion 종료</string>
+    <string name="desk_update_quit">Elite Motion 종료</string>
     <string name="desk_update_ready_install_body">다운로드한 파일을 서명된 릴리스 목록으로 확인했습니다. AbsentMotion이 프로젝트를 저장하고 종료한 뒤 업데이트를 설치하고 다시 시작합니다.</string>
     <string name="desk_update_install_restart">설치 후 다시 시작</string>
     <string name="desk_update_closing_body">프로젝트가 먼저 저장됩니다. AbsentMotion이 종료되고 업데이트를 설치한 뒤 다시 시작합니다.</string>
@@ -3150,7 +3150,7 @@
     <string name="desk_menu_go_end">끝으로 이동</string>
     <string name="desk_menu_previous_bookmark">이전 북마크</string>
     <string name="desk_menu_next_bookmark">다음 북마크</string>
-    <string name="desk_menu_help">AbsentMotion 도움말</string>
+    <string name="desk_menu_help">Elite Motion 도움말</string>
     <string name="desk_menu_crash_logs">비정상 종료 로그</string>
     <string name="desk_choose_media">미디어 선택</string>
     <string name="desk_choose_file">파일 선택</string>
@@ -3275,8 +3275,8 @@
     <string name="update_foreground_hint">다운로드가 끝날 때까지 AbsentMotion을 열어 두세요.</string>
     <string name="update_hide">숨기기</string>
     <string name="update_channel">업데이트</string>
-    <string name="update_notification_downloading">AbsentMotion %1$s 다운로드 중</string>
-    <string name="update_notification_ready">AbsentMotion %1$s 설치 준비 완료</string>
+    <string name="update_notification_downloading">Elite Motion %1$s 다운로드 중</string>
+    <string name="update_notification_ready">Elite Motion %1$s 설치 준비 완료</string>
     <string name="update_notification_install">탭하여 업데이트를 설치하세요.</string>
     <string name="tools_customize">도구 사용자 설정</string>
     <string name="tools_customize_page">도구 페이지</string>
@@ -3366,8 +3366,8 @@
     <string name="project_link_qr_found">찾은 QR 코드: %1$d</string>
     <string name="project_link_qr_gallery">갤러리</string>
     <string name="project_link_qr_import_count">%1$d개 가져오기</string>
-    <string name="project_link_qr_none">이 이미지에 Alight Motion 또는 AbsentMotion QR 코드가 없습니다</string>
-    <string name="project_link_qr_missed">다음 이미지에 Alight Motion 또는 AbsentMotion QR 코드가 없습니다: %1$s</string>
+    <string name="project_link_qr_none">이 이미지에 Alight Motion 또는 Elite Motion QR 코드가 없습니다</string>
+    <string name="project_link_qr_missed">다음 이미지에 Alight Motion 또는 Elite Motion QR 코드가 없습니다: %1$s</string>
     <string name="tools_importer">Alight Motion 가져오기 도구</string>
     <string name="tools_importer_about">링크와 QR 코드에서 프로젝트 가져오기</string>
     <string name="tools_frame_grab">프레임 캡처</string>
@@ -3421,9 +3421,9 @@
     <string name="send_camera_blocked">카메라 접근이 꺼져 있습니다. 코드를 스캔하려면 설정에서 켜세요.</string>
     <string name="send_nearby">AbsentMotion이 다른 기기에 연결할 수 있도록 \'근처 기기\'를 허용하세요.</string>
     <string name="send_nearby_blocked">근처 기기 접근이 꺼져 있습니다. 설정에서 켜세요.</string>
-    <string name="send_mac_title">네트워크에서 AbsentMotion 허용</string>
+    <string name="send_mac_title">네트워크에서 Elite Motion 허용</string>
     <string name="send_mac_body">곧 Mac이 물어봅니다. 휴대폰이 이 컴퓨터에 연결할 수 있도록 \'허용\'을 선택하세요.</string>
-    <string name="send_windows_title">방화벽에서 AbsentMotion 허용</string>
+    <string name="send_windows_title">방화벽에서 Elite Motion 허용</string>
     <string name="send_windows_body">곧 Windows가 물어봅니다. \'개인 네트워크\'를 선택하고 \'허용\'을 누르면 휴대폰이 이 컴퓨터에 연결할 수 있습니다.</string>
     <string name="send_help_mac">시스템 설정 › 개인정보 보호 및 보안 › 로컬 네트워크에서 AbsentMotion을 켜세요.</string>
     <string name="send_help_windows">Windows 보안 › 방화벽 및 네트워크 보호 › 방화벽을 통해 앱 허용에서 AbsentMotion의 \'개인\'을 선택하세요.</string>
@@ -3508,7 +3508,7 @@
     <string name="ctool_runs_while_editing">편집하는 동안 매초 실행되며 상단에 라벨을 표시합니다</string>
     <string name="ctool_same_version">같은 버전의 다른 도구가 이미 추가되어 있습니다. 먼저 삭제하세요.</string>
     <string name="ctool_settings">설정</string>
-    <string name="ctool_signed">AbsentMotion 서명됨</string>
+    <string name="ctool_signed">Elite Motion 서명됨</string>
     <string name="ctool_too_big">도구가 너무 큽니다.</string>
     <string name="ctool_too_new">이 도구를 사용하려면 AbsentMotion을 업데이트하세요.</string>
     <string name="ctool_turned_off">꺼짐</string>

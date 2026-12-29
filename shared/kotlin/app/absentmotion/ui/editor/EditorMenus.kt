@@ -15,7 +15,33 @@ import app.absentmotion.editor.removeAllBookmarks
 import app.absentmotion.export.LayerExport
 import app.absentmotion.export.LayerExportMode
 import app.absentmotion.model.CustomFps
+import app.absentmotion.model.PropRef
+import app.absentmotion.model.canConvertShapeToPath
+import app.absentmotion.audio.audioMixerState
+import app.absentmotion.audio.withAudioMixerState
+import app.absentmotion.editor.KeyframeSelection
+import app.absentmotion.editor.OnionSkinCalculator
+import app.absentmotion.editor.OnionSkinConfig
+import app.absentmotion.editor.TranscriptEdit
+import app.absentmotion.editor.TranscriptWord
+import app.absentmotion.editor.convertShapeToPath
+import app.absentmotion.editor.copySelectedKeyframes
+import app.absentmotion.editor.deleteSelectedKeyframes
+import app.absentmotion.editor.pasteBatchKeyframes
+import app.absentmotion.editor.reverseSelectedKeyframes
+import app.absentmotion.editor.scaleSelectedKeyframes
+import app.absentmotion.editor.selectAllKeyframes
+import app.absentmotion.engine.ColorScopes
+import app.absentmotion.export.ExportPresets
+import app.absentmotion.export.ExportQueue
+import app.absentmotion.fonts.MissingFonts
+import app.absentmotion.library.CurveLibrary
+import app.absentmotion.library.CurvePack
+import app.absentmotion.library.SmartRelink
+import androidx.compose.runtime.LaunchedEffect
 import app.absentmotion.ui.AppDialog
+import app.absentmotion.ui.editor.panels.ExpressionSheet
+import app.absentmotion.ui.export.ExportQueueSheet
 import app.absentmotion.ui.home.DialogPill
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
@@ -243,12 +269,271 @@ internal fun LayerMenu(state: EditorState, position: PopupPositionProvider = Rig
     var mediaInfo by remember { mutableStateOf(false) }
     var layerExportOpen by remember { mutableStateOf(false) }
     var markerExportOpen by remember { mutableStateOf(false) }
+    var exprOpen by remember { mutableStateOf(false) }
+    var mixerOpen by remember { mutableStateOf(false) }
+    var transcriptOpen by remember { mutableStateOf(false) }
+    var relinkOpen by remember { mutableStateOf(false) }
+    var missingFontsOpen by remember { mutableStateOf(false) }
+    var exportQueueOpen by remember { mutableStateOf(false) }
+    var scopesOpen by remember { mutableStateOf(false) }
+    var onionOpen by remember { mutableStateOf(false) }
+    var batchKfOpen by remember { mutableStateOf(false) }
+    var curveLibOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val media = state.selectedLayer?.mediaFill
     val video = media?.takeIf { it.video }
     val mediaRecord = media?.let { state.scene.media(it.uri) }
     if (mediaInfo && mediaRecord != null) {
         MediaInfoDialog(mediaRecord, video != null, onReplace = { picked -> state.replaceMissing(context, sameNameMissing(state.scene, state.missingMedia, mediaRecord.uri), picked) }) { mediaInfo = false; onDismiss() }
+        return
+    }
+    if (exprOpen && state.selectedLayer != null) {
+        ExpressionSheet(
+            state = state,
+            layer = state.selectedLayer!!,
+            ref = PropRef.Location,
+            propertyLabel = "Position",
+            onClose = { exprOpen = false; onDismiss() },
+        )
+        return
+    }
+    if (mixerOpen) {
+        var mixer by remember(state.scene) { mutableStateOf(state.scene.audioMixerState()) }
+        AppDialog(
+            onDismissRequest = { mixerOpen = false; onDismiss() },
+            title = { Text("Audio Mixer", color = Am.OnDark) },
+            text = {
+                AudioMixerSheet(
+                    state = mixer,
+                    onStateChange = { updated ->
+                        mixer = updated
+                        state.edit { s -> s.withAudioMixerState(updated) }
+                    },
+                    onClose = { mixerOpen = false; onDismiss() },
+                    modifier = Modifier.heightIn(max = 380.dp),
+                )
+            },
+            confirmButton = { DialogPill("Done") { mixerOpen = false; onDismiss() } },
+            containerColor = Am.Field,
+        )
+        return
+    }
+    if (transcriptOpen) {
+        var words by remember(state.scene) {
+            mutableStateOf(
+                state.scene.layers.filter { it.kind == "text" }.mapIndexed { idx, l ->
+                    TranscriptWord(
+                        id = idx,
+                        text = l.label.ifBlank { "Line ${idx + 1}" },
+                        startMs = l.startTime,
+                        endMs = l.endTime,
+                    )
+                },
+            )
+        }
+        AppDialog(
+            onDismissRequest = { transcriptOpen = false; onDismiss() },
+            title = { Text("Transcript & Subtitles", color = Am.OnDark) },
+            text = {
+                TranscriptSheet(
+                    words = words,
+                    totalDurationMs = state.scene.totalTime.coerceAtLeast(1000),
+                    onToggleWord = { idx -> words = TranscriptEdit.toggleWord(words, idx) },
+                    onRestoreAll = { words = TranscriptEdit.restoreAll(words) },
+                    onApplyCuts = { plan ->
+                        val targetId = state.selectedLayer?.id
+                        if (targetId != null) {
+                            state.edit { s -> TranscriptEdit.applyToScene(s, targetId, plan) }
+                        }
+                        transcriptOpen = false
+                        onDismiss()
+                    },
+                    onExport = { fmt, formatted ->
+                        val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                        clip?.setPrimaryClip(android.content.ClipData.newPlainText("Elite Motion ${fmt.name}", formatted))
+                        Toast.makeText(context, "${fmt.name} copied", Toast.LENGTH_SHORT).show()
+                    },
+                    onClose = { transcriptOpen = false; onDismiss() },
+                )
+            },
+            confirmButton = { DialogPill("Close") { transcriptOpen = false; onDismiss() } },
+            containerColor = Am.Field,
+        )
+        return
+    }
+    if (relinkOpen) {
+        val report = remember(state.scene) { SmartRelink.relinkFolder(state.scene, state.missingMedia, context.filesDir) }
+        SmartRelinkDialog(
+            report = report,
+            folderLabel = null,
+            onPickFolder = { Toast.makeText(context, "Select media folder from Missing Media", Toast.LENGTH_SHORT).show() },
+            onApply = { chosen ->
+                val next = report.applyTo(state.scene, chosen)
+                state.edit { next }
+                relinkOpen = false
+                onDismiss()
+            },
+            onDismiss = { relinkOpen = false; onDismiss() },
+        )
+        return
+    }
+    if (missingFontsOpen) {
+        val report = remember(state.scene) { MissingFonts.scan(state.scene.node) }
+        MissingFontsDialog(
+            report = report,
+            onSearchUrl = { url ->
+                val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                clip?.setPrimaryClip(android.content.ClipData.newPlainText("Font URL", url))
+                Toast.makeText(context, "Font search URL copied", Toast.LENGTH_SHORT).show()
+            },
+            onReplaceAll = { mapping ->
+                if (mapping.isNotEmpty()) {
+                    state.edit { s -> app.absentmotion.model.Scene(MissingFonts.replaceFonts(s.node, mapping)) }
+                }
+                missingFontsOpen = false
+                onDismiss()
+            },
+            onDismiss = { missingFontsOpen = false; onDismiss() },
+        )
+        return
+    }
+    if (exportQueueOpen) {
+        val q = remember { ExportQueue() }
+        val prefs = remember(context) { context.getSharedPreferences("export_queue", android.content.Context.MODE_PRIVATE) }
+        var ver by remember { mutableStateOf(0) }
+        LaunchedEffect(prefs) {
+            prefs.getString("jobs", null)?.let { q.restore(it) }
+            ver++
+        }
+        val jobs = remember(ver) { q.jobs }
+        ExportQueueSheet(
+            jobs = jobs,
+            presets = ExportPresets.builtIn,
+            onAddPreset = { preset ->
+                q.enqueue("current", state.scene.title, preset)
+                prefs.edit().putString("jobs", q.toJson()).apply()
+                ver++
+            },
+            onStartNext = {
+                q.startNext()
+                prefs.edit().putString("jobs", q.toJson()).apply()
+                ver++
+                exportQueueOpen = false
+                onDismiss()
+            },
+            onCancel = { id -> q.cancel(id); prefs.edit().putString("jobs", q.toJson()).apply(); ver++ },
+            onRetry = { id -> q.retry(id); prefs.edit().putString("jobs", q.toJson()).apply(); ver++ },
+            onMoveUp = { id -> q.moveUp(id); prefs.edit().putString("jobs", q.toJson()).apply(); ver++ },
+            onMoveDown = { id -> q.moveDown(id); prefs.edit().putString("jobs", q.toJson()).apply(); ver++ },
+            onRemove = { id -> q.remove(id); prefs.edit().putString("jobs", q.toJson()).apply(); ver++ },
+            onClearFinished = { q.clearFinished(); prefs.edit().putString("jobs", q.toJson()).apply(); ver++ },
+            onDismiss = { exportQueueOpen = false; onDismiss() },
+        )
+        return
+    }
+    if (scopesOpen) {
+        AppDialog(
+            onDismissRequest = { scopesOpen = false; onDismiss() },
+            title = { Text("Color Scopes", color = Am.OnDark) },
+            text = { ColorScopesOverlay(snapshot = ColorScopes.empty()) },
+            confirmButton = { DialogPill("Close") { scopesOpen = false; onDismiss() } },
+            containerColor = Am.Field,
+        )
+        return
+    }
+    if (onionOpen) {
+        val cfg = remember { OnionSkinConfig(enabled = true) }
+        val layer = state.selectedLayer
+        val ticks = remember(cfg, state.sampleMs, state.scene.totalTime) {
+            OnionSkinCalculator.computeTimingChart(state.sampleMs, state.scene.totalTime, state.scene.fps.coerceAtLeast(1), cfg)
+        }
+        AppDialog(
+            onDismissRequest = { onionOpen = false; onDismiss() },
+            title = { Text("Onion Skinning", color = Am.OnDark) },
+            text = {
+                Box(Modifier.fillMaxWidth().height(180.dp).background(Am.PanelInset)) {
+                    OnionSkinOverlay(
+                        config = cfg,
+                        ghosts = emptyList(),
+                        motionPath = emptyList(),
+                        timingTicks = ticks,
+                        canvasWidth = state.scene.width.coerceAtLeast(1),
+                        canvasHeight = state.scene.height.coerceAtLeast(1),
+                        scale = 1f,
+                        offset = androidx.compose.ui.geometry.Offset.Zero,
+                    )
+                    if (layer == null) Text("Select a layer to inspect ghosts", color = Am.OnDarkDim, fontSize = 12.sp, modifier = Modifier.align(Alignment.Center))
+                }
+            },
+            confirmButton = { DialogPill("Close") { onionOpen = false; onDismiss() } },
+            containerColor = Am.Field,
+        )
+        return
+    }
+    if (batchKfOpen && state.selectedLayer != null) {
+        val layer = state.selectedLayer!!
+        var sel by remember(layer.id) { mutableStateOf(KeyframeSelection()) }
+        var copied by remember { mutableStateOf(emptyList<app.absentmotion.editor.CopiedBatchKey>()) }
+        AppDialog(
+            onDismissRequest = { batchKfOpen = false; onDismiss() },
+            title = { Text("Batch Keyframes", color = Am.OnDark) },
+            text = {
+                KeyframeBatchBar(
+                    selectedCount = sel.size,
+                    canPaste = copied.isNotEmpty(),
+                    onSelectAll = { sel = layer.selectAllKeyframes() },
+                    onCopy = { copied = layer.copySelectedKeyframes(sel) },
+                    onPaste = { if (copied.isNotEmpty()) state.edit { s -> s.update(layer.id) { it.pasteBatchKeyframes(copied, state.sampleMs.toFloat()) } } },
+                    onReverse = { state.edit { s -> s.update(layer.id) { it.reverseSelectedKeyframes(sel) } } },
+                    onScale = { factor -> state.edit { s -> s.update(layer.id) { it.scaleSelectedKeyframes(sel, factor).first } } },
+                    onDelete = { state.edit { s -> s.update(layer.id) { it.deleteSelectedKeyframes(sel) } }; sel = KeyframeSelection() },
+                    onClear = { sel = KeyframeSelection() },
+                )
+            },
+            confirmButton = { DialogPill("Done") { batchKfOpen = false; onDismiss() } },
+            containerColor = Am.Field,
+        )
+        return
+    }
+    if (curveLibOpen) {
+        val libFile = remember(context) { java.io.File(context.filesDir, CurveLibrary.FILE) }
+        var cols by remember { mutableStateOf(CurveLibrary.load(libFile)) }
+        AppDialog(
+            onDismissRequest = { curveLibOpen = false; onDismiss() },
+            title = { Text("Curve Library", color = Am.OnDark) },
+            text = {
+                CurveLibrarySheet(
+                    collections = cols,
+                    onApply = { entry ->
+                        val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                        clip?.setPrimaryClip(android.content.ClipData.newPlainText("Easing Curve", entry.easing))
+                        Toast.makeText(context, "Copied curve: ${entry.name}", Toast.LENGTH_SHORT).show()
+                    },
+                    onImport = { Toast.makeText(context, "Use JSON pack import via Tools", Toast.LENGTH_SHORT).show() },
+                    onExport = { col ->
+                        val json = CurveLibrary.encodePack(CurvePack(name = "Elite Motion Curves", collections = col?.let { listOf(it) } ?: cols))
+                        val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                        clip?.setPrimaryClip(android.content.ClipData.newPlainText("Elite Motion Curves", json))
+                        Toast.makeText(context, "Curve pack JSON copied", Toast.LENGTH_SHORT).show()
+                    },
+                    onCreateCollection = { name ->
+                        cols = CurveLibrary.createCollection(cols, name)
+                        CurveLibrary.save(libFile, cols)
+                    },
+                    onDeleteCollection = { id ->
+                        cols = CurveLibrary.deleteCollection(cols, id)
+                        CurveLibrary.save(libFile, cols)
+                    },
+                    onDeleteCurve = { cid, eid ->
+                        cols = CurveLibrary.deleteCurve(cols, cid, eid)
+                        CurveLibrary.save(libFile, cols)
+                    },
+                    onDismiss = { curveLibOpen = false; onDismiss() },
+                )
+            },
+            confirmButton = { DialogPill("Close") { curveLibOpen = false; onDismiss() } },
+            containerColor = Am.Field,
+        )
         return
     }
     val exportLayer = state.selectedLayer
@@ -348,7 +633,23 @@ internal fun LayerMenu(state: EditorState, position: PopupPositionProvider = Rig
                 onDismiss()
             }
             MenuRow("Export frame / layer") { layerExportOpen = true }
+            if (selectedLayer.canConvertShapeToPath()) {
+                MenuRow("Convert shape to path") {
+                    state.convertShapeToPath()
+                    onDismiss()
+                }
+            }
+            MenuRow("Property Expressions", divider = true) { exprOpen = true }
+            MenuRow("Batch Keyframes") { batchKfOpen = true }
         }
+        MenuRow("Audio Mixer", divider = true) { mixerOpen = true }
+        MenuRow("Transcript & SRT/VTT") { transcriptOpen = true }
+        MenuRow("Curve Library") { curveLibOpen = true }
+        MenuRow("Color Scopes") { scopesOpen = true }
+        MenuRow("Onion Skinning") { onionOpen = true }
+        MenuRow("Smart Media Relink") { relinkOpen = true }
+        MenuRow("Missing Fonts") { missingFontsOpen = true }
+        MenuRow("Export Queue") { exportQueueOpen = true }
         if (video != null) {
             MenuRow(stringResource(R.string.menu_extract_audio), enabled = state.selectedLayer?.remapped != true) {
                 scope.launch { state.askExtractAudio(context) }
@@ -1198,7 +1499,7 @@ private fun MarkerExportDialog(marks: List<app.absentmotion.model.Scene.Mark>, c
         confirmButton = {
             DialogPill("Copy") {
                 val clip = context.getSystemService(android.content.ClipboardManager::class.java)
-                clip?.setPrimaryClip(android.content.ClipData.newPlainText("AbsentMotion Markers", output))
+                clip?.setPrimaryClip(android.content.ClipData.newPlainText("Elite Motion Markers", output))
                 Toast.makeText(context, "Markers copied", Toast.LENGTH_SHORT).show()
                 onDismiss()
             }

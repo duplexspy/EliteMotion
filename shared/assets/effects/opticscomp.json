@@ -1,7 +1,7 @@
 {
  "id": "opticscomp",
  "name": "Optics Compensation",
- "category": "distort",
+ "category": "elitemotion",
  "description": "Applies radial lens barrel or pincushion distortion around a chosen center to emulate wide-angle optics or reverse camera lens warping.",
  "params": [
   {

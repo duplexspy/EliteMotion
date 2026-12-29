@@ -134,7 +134,7 @@ data class EffectCatalog(
 
         val Categories = linkedMapOf("color" to "Color & Light", "drawing" to "Drawing & Edge", "blur" to "Blur", "distort" to "Distortion/Warp",
             "procedural" to "Procedural", "3d" to "3D", "move" to "Move/Transform", "repeat" to "Repeat", "key" to "Matte/Mask/Key",
-            "opacity" to "Opacity/Visibility", "text" to "Text", "other" to "Other")
+            "opacity" to "Opacity/Visibility", "text" to "Text", "elitemotion" to "Elite Motion", "other" to "Other")
 
         private var ownEffects: Pair<String, EffectCatalog>? = null
 

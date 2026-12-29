@@ -1,7 +1,7 @@
 {
  "id": "posterizetime",
  "name": "Posterize Time",
- "category": "other",
+ "category": "elitemotion",
  "description": "Applies a stepped frame-rate shutter cadence with subtle temporal exposure flicker, film grain hold, and tonal stepping.",
  "params": [
   {

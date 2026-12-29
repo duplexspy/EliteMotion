@@ -6,7 +6,7 @@ on:
       tag:
         description: Release tag name (for example elite-v6.0.0)
         required: true
-        default: elite-v6.0.0
+        default: elite-v6.2.0
   push:
     tags:
       - 'elite-v*'
@@ -121,10 +121,12 @@ jobs:
           else
             gh release create "$RELEASE_TAG" "$APK_FILE" --repo "$GITHUB_REPOSITORY" \
               --title "Elite Motion $RELEASE_TAG" \
-              --notes "Elite Motion Android APK (arm64-v8a, Android 13+), built from AbsentMotion v6.0.0 with:
-          - Unrestricted unsigned & multi-language custom tools (JS/QuickJS full intrinsics/ES modules/async, WASM/WASI, Python 3.14, Shell) + in-app code/manifest editor & run logs
-          - Android MCP server (JSON-RPC 2.0 + base64 preview + OpenAI/Gemini schema export)
-          - Fully customizable layout, customizable timeline, and Laptop Landscape Mode
-          - Elite Motion rebrand with 5 switchable tactical soldier-badge icons + custom logo shortcut
-          - 20 added features (Property Expressions, Adjustment Layer, EQ Curve, Multi-Bus Audio Mixer, SRT/VTT Export & Transcript Editing, Smart Relink, Missing Font Search, Export Queue & Presets, Single-Layer/Freeze-Frame Export, Social Safe Zones, Live Color Scopes, Onion Skinning, Keyframe Batch Edit, Curve Library, Project Tags/Notes/Storyboard, Custom FPS for BPM, Shape-to-Path, 11 AE Effects, Phone Landscape & Keyboard Shortcuts, Marker Formats & Extend Layer)"
+              --notes "Elite Motion v6.2.0 Android APK (arm64-v8a, Android 13+):
+          - Full internal rebrand to Elite Motion (2,000+ localized strings updated, version 6.2.0 / 82)
+          - Dedicated Elite Motion effect category with all 11 new AE effects + custom preview thumbnails
+          - All 20 new features wired in the UI (including Convert to Path, Expressions, Audio Mixer, Transcript Editor, Smart Relink, Missing Fonts, Export Queue, Color Scopes, Onion Skinning, Keyframe Batch Edit, Curve Library, Project Tags/Notes/Storyboard)
+          - 3D VFX Physics Engine (10 emitters, 60 presets, PBF/SPH liquid solver, Eulerian smoke/fire solver, 3D VFX Particle Studio UI)
+          - Universal 120-command MCP server + Cloudflare Tunnel (Quick/Named Tunnel, HTTPS /mcp & /schema)
+          - Instant Android Landscape / Laptop Mode fix
+          - Unrestricted multi-language custom tools (JS/WASM/WASI/Python 3.14/Shell) + in-app editor & run logs"
           fi

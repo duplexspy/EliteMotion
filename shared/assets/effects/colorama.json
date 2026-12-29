@@ -1,7 +1,7 @@
 {
  "id": "colorama",
  "name": "Colorama",
- "category": "color",
+ "category": "elitemotion",
  "description": "Remaps layer brightness through a cycling multi-stop color gradient inspired by After Effects Colorama.",
  "params": [
   {

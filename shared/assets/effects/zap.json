@@ -1,7 +1,7 @@
 {
  "id": "zap",
  "name": "Zap",
- "category": "procedural",
+ "category": "elitemotion",
  "description": "Draws an animated jagged energy bolt with a bright core and outer glow between two customizable endpoints.",
  "params": [
   {

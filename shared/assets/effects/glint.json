@@ -1,7 +1,7 @@
 {
  "id": "glint",
  "name": "Glint",
- "category": "color",
+ "category": "elitemotion",
  "description": "Adds crisp star-shaped specular sparkles radiating from bright highlights in the layer.",
  "params": [
   {

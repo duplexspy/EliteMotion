@@ -1,7 +1,7 @@
 {
  "id": "infinitezoom",
  "name": "Infinite Zoom",
- "category": "distort",
+ "category": "elitemotion",
  "description": "Creates a seamless looping Droste-style logarithmic zoom spiral that pulls the layer inward or outward forever.",
  "params": [
   {

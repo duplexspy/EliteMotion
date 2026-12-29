@@ -1,7 +1,7 @@
 {
  "id": "tritone",
  "name": "Tritone",
- "category": "color",
+ "category": "elitemotion",
  "description": "Maps shadows, midtones, and highlights of the layer onto three chosen colors for bold duotone-plus grading.",
  "params": [
   {
