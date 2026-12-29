@@ -54,28 +54,52 @@ private const val MIN_SPEED = 0.00001
 const val SLOWEST_SPEED = 0.05f
 const val FASTEST_SPEED = 100f
 
+enum class TimingMode {
+    SPEED_ONLY,
+    REMAP_ONLY,
+    COMBINED,
+}
+
 class VideoTiming(layer: Layer) {
     private data class Point(val media: Double, val speed: Double, val item: Double)
     private val origin = layer.mediaFill?.inTime?.toDouble() ?: layer.node["inTime"]?.finiteDouble() ?: 0.0
     private val points: List<Point>
     private val remap = layer.node.child("timeRemap")
     private val span = (layer.endTime - layer.startTime).toDouble().coerceAtLeast(1.0)
+    private val hasCustomSpeed: Boolean
+    val mode: TimingMode
+    private val warpedStart: Double
+    private val warpedSpan: Double
+
+    private fun remappedAtU(u: Double): Double =
+        (remap!!.valueAt(u.toFloat())?.toDoubleOrNull()?.takeIf(Double::isFinite) ?: 0.0) * 1000.0
 
     private fun remapped(localMs: Double): Double? =
-        remap?.let { (it.valueAt((localMs / span).toFloat())?.toDoubleOrNull()?.takeIf(Double::isFinite) ?: 0.0) * 1000 }
+        remap?.let { remappedAtU(localMs / span) }
 
     init {
         val map = layer.node.child("speedMap")
         val keys = map?.keyframes.orEmpty().distinctBy { it.t }.filter { it.v.toDoubleOrNull()?.isFinite() == true }
+        val flatSpeed = (map?.get("value")?.toDoubleOrNull()?.takeIf { it.isFinite() }
+            ?: layer.node["speed"]?.toDoubleOrNull()?.takeIf { it.isFinite() }
+            ?: 1.0).coerceIn(SLOWEST_SPEED.toDouble(), FASTEST_SPEED.toDouble())
+        hasCustomSpeed = keys.isNotEmpty() || abs(flatSpeed - 1.0) > 1e-4
+        mode = when {
+            remap != null && hasCustomSpeed -> TimingMode.COMBINED
+            remap != null -> TimingMode.REMAP_ONLY
+            else -> TimingMode.SPEED_ONLY
+        }
         val samples = mutableListOf<Pair<Double, Double>>()
         if (keys.isEmpty()) {
-            samples += 0.0 to ((map?.get("value")?.toDoubleOrNull()?.takeIf { it.isFinite() } ?: layer.node["speed"]?.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 1.0).coerceIn(SLOWEST_SPEED.toDouble(), FASTEST_SPEED.toDouble()))
+            samples += 0.0 to flatSpeed
         } else {
             samples += keys.first().t.toDouble() / 1_000_000 to keys.first().v.toDouble().coerceIn(MIN_SPEED, FASTEST_SPEED.toDouble())
             for ((a, b) in keys.zipWithNext()) {
                 val easing = Easing.parse(b.e)
                 val count = if (easing.isLinear) 1 else ceil((b.t - a.t) / 50_000_000.0).toInt().coerceIn(1, 250)
-                val eased = if (easing.isLinear) null else NativeEngine.ease(easing.toString(), FloatArray(count) { (it + 1).toFloat() / count })
+                val eased = if (easing.isLinear) null else runCatching {
+                    NativeEngine.ease(easing.toString(), FloatArray(count) { (it + 1).toFloat() / count })
+                }.getOrNull()
                 for (i in 1..count) {
                     val u = i.toFloat() / count
                     val value = a.v.toDouble() + (b.v.toDouble() - a.v.toDouble()) * (eased?.get(i - 1) ?: u)
@@ -88,6 +112,9 @@ class VideoTiming(layer: Layer) {
             if (i > 0) item += 2 * (media - samples[i - 1].first) / (speed + samples[i - 1].second)
             Point(media, speed, item)
         }
+        val baseItem = itemAt(origin)
+        warpedStart = mediaAt(baseItem)
+        warpedSpan = mediaAt(baseItem + span) - warpedStart
     }
 
     private fun itemAt(media: Double): Double {
@@ -117,24 +144,52 @@ class VideoTiming(layer: Layer) {
         return a.media + a.speed * elapsed + (b.speed - a.speed) * elapsed * elapsed / (2 * (b.item - a.item))
     }
 
-    fun mediaMs(localMs: Double): Double = remapped(localMs) ?: mediaAt(itemAt(origin) + localMs)
-    fun localMs(mediaMs: Double): Double {
-        if (remap == null) return itemAt(mediaMs) - itemAt(origin)
-        return (0..400).map { span * it / 400 }.minBy { abs(remapped(it)!! - mediaMs) }
-    }
-    fun speed(localMs: Double): Float {
-        if (remap != null) {
-            val at = localMs.coerceIn(1.0, maxOf(1.0, span - 1))
-            return (abs(remapped(at + 1)!! - remapped(at - 1)!!) / 2).toFloat()
-        }
+    private fun speedAtLocal(localMs: Double): Double {
         val item = itemAt(origin) + localMs
-        if (!item.isFinite()) return if (item > 0.0) points.last().speed.toFloat() else points.first().speed.toFloat()
-        if (item <= points.first().item) return points.first().speed.toFloat()
-        if (item >= points.last().item) return points.last().speed.toFloat()
+        if (!item.isFinite()) return if (item > 0.0) points.last().speed else points.first().speed
+        if (item <= points.first().item) return points.first().speed
+        if (item >= points.last().item) return points.last().speed
         val next = points.indexOfFirst { it.item > item }
-        if (next <= 0) return points.last().speed.toFloat()
+        if (next <= 0) return points.last().speed
         val a = points[next - 1]; val b = points[next]
-        return (a.speed + (b.speed - a.speed) * (item - a.item) / (b.item - a.item)).toFloat()
+        return a.speed + (b.speed - a.speed) * (item - a.item) / (b.item - a.item)
+    }
+
+    fun warpedU(localMs: Double): Double = when (mode) {
+        TimingMode.COMBINED -> {
+            if (abs(warpedSpan) < 1e-6) (localMs / span).coerceIn(0.0, 1.0)
+            else ((mediaAt(itemAt(origin) + localMs) - warpedStart) / warpedSpan).coerceIn(0.0, 1.0)
+        }
+        else -> (localMs / span).coerceIn(0.0, 1.0)
+    }
+
+    fun mediaMs(localMs: Double): Double = when (mode) {
+        TimingMode.SPEED_ONLY -> mediaAt(itemAt(origin) + localMs)
+        TimingMode.REMAP_ONLY -> remapped(localMs)!!
+        TimingMode.COMBINED -> remappedAtU(warpedU(localMs))
+    }
+
+    fun localMs(mediaMs: Double): Double {
+        if (mode == TimingMode.SPEED_ONLY) return itemAt(mediaMs) - itemAt(origin)
+        return (0..400).map { span * it / 400 }.minBy { abs(mediaMs(it) - mediaMs) }
+    }
+
+    fun speed(localMs: Double): Float = when (mode) {
+        TimingMode.SPEED_ONLY -> speedAtLocal(localMs).toFloat()
+        TimingMode.REMAP_ONLY -> {
+            val at = localMs.coerceIn(1.0, maxOf(1.0, span - 1))
+            (abs(remapped(at + 1)!! - remapped(at - 1)!!) / 2).toFloat()
+        }
+        TimingMode.COMBINED -> {
+            val stage1 = speedAtLocal(localMs)
+            val u = warpedU(localMs)
+            val du = (1.0 / span).coerceIn(1e-4, 0.05)
+            val u0 = (u - du).coerceAtLeast(0.0)
+            val u1 = (u + du).coerceAtMost(1.0)
+            val drdu = if (u1 > u0) abs(remappedAtU(u1) - remappedAtU(u0)) / (u1 - u0) else 0.0
+            val dudt = if (abs(warpedSpan) > 1e-6) stage1 / abs(warpedSpan) else 0.0
+            (drdu * dudt).toFloat()
+        }
     }
 }
 
@@ -410,12 +465,23 @@ fun Layer.timeStretchedTo(end: Int): Layer {
 }
 
 fun Layer.withVideoSpeedMap(map: XmlNode): Layer {
+    if (remapped) {
+        val keys = map.keyframes
+        val nextNode = if (keys.isEmpty()) {
+            val value = map["value"] ?: "1"
+            node.copy(children = node.children.filterNot { it.name == "speedMap" })
+                .with("speed", value.takeUnless { it.toFloatOrNull() == 1f })
+        } else {
+            node.withChild("speedMap", map).with("speed", null)
+        }
+        return copy(node = nextNode)
+    }
     val old = VideoTiming(this)
     var changed = copy(node = node.withChild("speedMap", map).with("speed", null))
     val timing = VideoTiming(changed)
     val duration = (timing.localMs(old.mediaMs((endTime - startTime + 1).toDouble())).coerceIn(2.0, maxOf(2.0, (Int.MAX_VALUE.toLong() - startTime).toDouble())).roundToInt() - 1).coerceAtLeast(1)
     fun adjust(n: XmlNode): XmlNode {
-        if (n.name == "speedMap" || n.name == "scene") return n
+        if (n.name == "speedMap" || n.name == "timeRemap" || n.name == "scene") return n
         if (n.name == "kf") {
             val local = (n["t"]?.finiteDouble() ?: 0.0) * (endTime - startTime)
             return n.with("t", (timing.localMs(old.mediaMs(local)) / duration).toString())

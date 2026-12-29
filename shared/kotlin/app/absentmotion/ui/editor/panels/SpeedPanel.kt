@@ -134,8 +134,9 @@ fun SpeedPanel(state: EditorState, layer: Layer, modifier: Modifier = Modifier) 
     var tab by remember(layer.id) { mutableIntStateOf(if (layer.remapped && video) 2 else if (layer.shapedByCurve) 1 else 0) }
     var editing by remember(layer.id) { mutableStateOf<List<CurvePoint>?>(null) }
     val target = when {
-        layer.remapped -> KeyTarget(RemapRef, "0.000000")
+        tab == 2 && layer.remapped -> KeyTarget(RemapRef, "0.000000")
         layer.mediaTimed && tab == 0 && editing == null -> KeyTarget(SpeedRef, "1")
+        layer.remapped -> KeyTarget(RemapRef, "0.000000")
         else -> null
     }
     SideEffect { if (state.keyTarget != target) state.keyTarget = target }
@@ -148,11 +149,22 @@ fun SpeedPanel(state: EditorState, layer: Layer, modifier: Modifier = Modifier) 
         val base = editing
         if (base != null) SpeedCurveEditor(state, layer, ai, base, { editing = null }, Modifier.fillMaxSize())
         else Column(Modifier.fillMaxSize()) {
-            val locked = layer.remapped && video
-            if (locked && tab != 2) SideEffect { tab = 2 }
+            val timing = remember(layer.node) { VideoTiming(layer) }
+            val combined = timing.mode == app.absentmotion.model.TimingMode.COMBINED
             Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                SpeedTabs(tab, if (video) 3 else 2, Modifier.align(Alignment.Center), locked) { tab = it }
-                if (locked) SmoothButton(layer.aiMarks.any { it.kind == AiKind.Smooth }, ai.running == null, Modifier.align(Alignment.CenterEnd)) { ai.askSmooth() }
+                SpeedTabs(tab, if (video) 3 else 2, Modifier.align(Alignment.Center), false) { tab = it }
+                if (layer.remapped && video) SmoothButton(layer.aiMarks.any { it.kind == AiKind.Smooth }, ai.running == null, Modifier.align(Alignment.CenterEnd)) { ai.askSmooth() }
+            }
+            if (combined) {
+                val local = (state.sampleMs - layer.startTime).coerceIn(0, (layer.endTime - layer.startTime).coerceAtLeast(0))
+                val effective = timing.speed(local.toDouble())
+                Text(
+                    "Combined Speed + Remap · ${formatFixed(effective, 2)}x",
+                    Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp),
+                    color = Am.Accent,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                )
             }
             Swap(tab, Modifier.fillMaxWidth().weight(1f), rise = 0.dp) {
                 when (tab) {

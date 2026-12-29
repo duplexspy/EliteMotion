@@ -6,7 +6,7 @@ on:
       tag:
         description: Release tag name (for example elite-v6.0.0)
         required: true
-        default: elite-v6.2.0
+        default: elite-v6.3.0
   push:
     tags:
       - 'elite-v*'
@@ -84,6 +84,7 @@ jobs:
             PASS="$KEYSTORE_PASS"
             ALIAS="${KEY_ALIAS:-elitemotion}"
           else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD not set; generating ephemeral keystore. Configure permanent secrets per docs/SIGNING.md to prevent update conflicts."
             PASS="elitemotion-release"
             ALIAS="elitemotion"
             keytool -genkeypair -v -keystore "$KS" -alias "$ALIAS" \
@@ -121,12 +122,12 @@ jobs:
           else
             gh release create "$RELEASE_TAG" "$APK_FILE" --repo "$GITHUB_REPOSITORY" \
               --title "Elite Motion $RELEASE_TAG" \
-              --notes "Elite Motion v6.2.0 Android APK (arm64-v8a, Android 13+):
-          - Full internal rebrand to Elite Motion (2,000+ localized strings updated, version 6.2.0 / 82)
-          - Dedicated Elite Motion effect category with all 11 new AE effects + custom preview thumbnails
-          - All 20 new features wired in the UI (including Convert to Path, Expressions, Audio Mixer, Transcript Editor, Smart Relink, Missing Fonts, Export Queue, Color Scopes, Onion Skinning, Keyframe Batch Edit, Curve Library, Project Tags/Notes/Storyboard)
-          - 3D VFX Physics Engine (10 emitters, 60 presets, PBF/SPH liquid solver, Eulerian smoke/fire solver, 3D VFX Particle Studio UI)
-          - Universal 120-command MCP server + Cloudflare Tunnel (Quick/Named Tunnel, HTTPS /mcp & /schema)
-          - Instant Android Landscape / Laptop Mode fix
-          - Unrestricted multi-language custom tools (JS/WASM/WASI/Python 3.14/Shell) + in-app editor & run logs"
+              --notes "Elite Motion v6.3.0 Android APK (arm64-v8a, Android 13+, package app.elitemotion):
+          - Unique applicationId (app.elitemotion) + permanent signing guide (docs/SIGNING.md)
+          - CloudBackup + GoogleDriveBackup foundation (Light/Full zip, SHA-256 diff, drive.file scope, Wi-Fi-only guard)
+          - Simultaneous Speed Graph + Time Remap Graph (dual-stage composition with chain-rule derivative, unlocked tabs, MCP remap actions)
+          - Rotoscoping & Roto Brush engine (RotoBrushEngine, RotoPropagator, disk frame cache, RotoBrushScreen UI)
+          - Next-gen In-App Tracker upgrades (4-corner planar quad, bidirectional merge, occlusion guard, One-Euro/Kalman smoothing, RDP decimation, track binding)
+          - 10 new offline Standalone Tools catalog & utilities + Wave 5A editing workflow helpers (Slip edit, 9-point anchor, auto-spring, stagger, batch rename, ease copy, FX console, quick dock)
+          - Rebuilt Elite Motion README with soldier badge logo and direct download links"
           fi

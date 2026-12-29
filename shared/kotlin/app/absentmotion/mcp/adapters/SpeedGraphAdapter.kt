@@ -49,9 +49,11 @@ class SpeedGraphAdapter(private val ctx: EngineContext) {
             "set_easing", "set_handles", "interpolation" -> setEasing(command, layer, args)
             "set_speed", "set_normal_speed" -> setNormalSpeed(command, layer, args)
             "reset" -> resetCurve(command, layer)
+            "set_remap" -> setRemap(command, layer, args)
+            "clear_remap" -> clearRemap(command, layer)
             else -> AdapterResult.invalid(
                 command,
-                "Unknown speed curve action '$action'. Use read, set, add_point, remove_point, move_point, set_easing, set_speed, or reset.",
+                "Unknown speed curve action '$action'. Use read, set, add_point, remove_point, move_point, set_easing, set_speed, reset, set_remap, or clear_remap.",
             )
         }
     }
@@ -102,9 +104,14 @@ class SpeedGraphAdapter(private val ctx: EngineContext) {
     private fun readCurve(command: String, layer: Layer): AdapterResult {
         val points = safeReadSpeedCurve(layer)
         val span = runCatching { layer.curveSpan() }.getOrNull()
+        val hasRemap = layer.node.child("timeRemap") != null
+        val timingMode = runCatching { app.absentmotion.model.VideoTiming(layer).mode.name.lowercase() }
+            .getOrDefault(if (hasRemap && !points.isNullOrEmpty()) "combined" else if (hasRemap) "remap_only" else "speed_only")
         val data = JSONObject()
             .put("layerId", layer.id)
             .put("speedable", layer.speedable)
+            .put("timingMode", timingMode)
+            .put("hasTimeRemap", hasRemap)
             .put("normalSpeed", runCatching { layer.layerSpeed().toDouble() }.getOrDefault(1.0))
             .put("durationMs", (layer.endTime - layer.startTime).coerceAtLeast(0))
             .put("shapedByCurve", layer.shapedByCurve)
@@ -118,6 +125,55 @@ class SpeedGraphAdapter(private val ctx: EngineContext) {
             .put("points", pointsToJson(points.orEmpty()))
             .put("samples", sampleCurve(points))
         return AdapterResult.ok(command, data)
+    }
+
+    private fun setRemap(command: String, layer: Layer, args: JSONObject): AdapterResult {
+        val arr = args.optJSONArray("keyframes")
+            ?: return AdapterResult.invalid(command, "keyframes array of {t, seconds} is required.")
+        if (arr.length() < 2) {
+            return AdapterResult.invalid(command, "At least 2 timeRemap keyframes are required.")
+        }
+        val keys = ArrayList<Keyframe>(arr.length())
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val t = obj.optFloatOrNull("t")?.coerceIn(0f, 1f) ?: continue
+            val sec = obj.optFloatOrNull("seconds") ?: continue
+            val ease = obj.optStringOrNull("ease")
+            keys.add(Keyframe(t, sec.toBigDecimal().stripTrailingZeros().toPlainString(), if (i == 0) null else ease))
+        }
+        if (keys.size < 2) {
+            return AdapterResult.invalid(command, "At least 2 valid timeRemap keyframes are required.")
+        }
+        val sorted = keys.sortedBy { it.t }
+        val node = app.absentmotion.model.XmlNode("timeRemap").withKeyframes(sorted)
+        val update = ctx.updateScene(command, "MCP set timeRemap") { s ->
+            s.update(layer.id) { it.copy(node = it.node.withChild("timeRemap", node)) }
+        }
+        if (!update.ok) return update
+        val updated = ctx.activeScene()?.layer(layer.id)
+        val mode = updated?.let { runCatching { app.absentmotion.model.VideoTiming(it).mode.name.lowercase() }.getOrNull() } ?: "combined"
+        return AdapterResult.ok(
+            command,
+            JSONObject()
+                .put("layerId", layer.id)
+                .put("timingMode", mode)
+                .put("hasTimeRemap", true)
+                .put("keyframeCount", sorted.size),
+        )
+    }
+
+    private fun clearRemap(command: String, layer: Layer): AdapterResult {
+        val update = ctx.updateScene(command, "MCP clear timeRemap") { s ->
+            s.update(layer.id) { it.copy(node = it.node.withChild("timeRemap", null)) }
+        }
+        if (!update.ok) return update
+        return AdapterResult.ok(
+            command,
+            JSONObject()
+                .put("layerId", layer.id)
+                .put("timingMode", "speed_only")
+                .put("hasTimeRemap", false),
+        )
     }
 
     private fun setCurve(command: String, layer: Layer, args: JSONObject): AdapterResult {
