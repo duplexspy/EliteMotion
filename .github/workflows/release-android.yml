@@ -104,7 +104,7 @@ jobs:
             "$UNSIGNED"
           rm -f "$KS"
           "$BT/apksigner" verify --verbose "$OUT"
-          python3 tools/apk_check.py "$OUT"
+          python3 tools/apk_check.py --unsigned "$OUT"
           ls -lh "$OUT"
 
       - name: Upload APK artifact
