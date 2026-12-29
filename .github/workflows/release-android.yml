@@ -6,7 +6,7 @@ on:
       tag:
         description: Release tag name (for example elite-v6.0.0)
         required: true
-        default: elite-v6.3.0
+        default: elite-v6.3.1
   push:
     tags:
       - 'elite-v*'
@@ -122,7 +122,8 @@ jobs:
           else
             gh release create "$RELEASE_TAG" "$APK_FILE" --repo "$GITHUB_REPOSITORY" \
               --title "Elite Motion $RELEASE_TAG" \
-              --notes "Elite Motion v6.3.0 Android APK (arm64-v8a, Android 13+, package app.elitemotion):
+              --notes "Elite Motion v6.3.1 Android APK (arm64-v8a, Android 13+, package app.elitemotion):
+          - Fixed Property Expressions: non-destructive ExpressionBaker evaluates expressions before native preview/export + added property picker (Position, Scale, Rotation, Opacity, Anchor/Pivot, Skew)
           - Unique applicationId (app.elitemotion) + permanent signing guide (docs/SIGNING.md)
           - CloudBackup + GoogleDriveBackup foundation (Light/Full zip, SHA-256 diff, drive.file scope, Wi-Fi-only guard)
           - Simultaneous Speed Graph + Time Remap Graph (dual-stage composition with chain-rule derivative, unlocked tabs, MCP remap actions)
