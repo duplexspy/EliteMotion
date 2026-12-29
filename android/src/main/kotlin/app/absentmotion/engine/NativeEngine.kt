@@ -29,8 +29,9 @@ class NativeEngine(internal val backend: Backend) : AutoCloseable {
     private val sceneParts = SceneParts()
 
     internal fun setScene(node: app.absentmotion.model.XmlNode, cache: java.io.File?, keepHeld: Boolean = false) {
-        node.smallSceneBytes(parts = sceneParts)?.let { bytes -> nativeSetScene(handle, bytes, keepHeld)?.let { throw IllegalArgumentException(it) }; return }
-        node.withSceneFile(cache) { file ->
+        val baked = app.absentmotion.editor.ExpressionBaker.bakeScene(node)
+        baked.smallSceneBytes(parts = sceneParts)?.let { bytes -> nativeSetScene(handle, bytes, keepHeld)?.let { throw IllegalArgumentException(it) }; return }
+        baked.withSceneFile(cache) { file ->
             nativeSetSceneFile(handle, file.absolutePath.toByteArray(), keepHeld)?.let { throw IllegalArgumentException(it) }
         }
     }

@@ -288,13 +288,45 @@ internal fun LayerMenu(state: EditorState, position: PopupPositionProvider = Rig
         return
     }
     if (exprOpen && state.selectedLayer != null) {
-        ExpressionSheet(
-            state = state,
-            layer = state.selectedLayer!!,
-            ref = PropRef.Location,
-            propertyLabel = "Position",
-            onClose = { exprOpen = false; onDismiss() },
-        )
+        val targetLayer = state.selectedLayer!!
+        val props = remember {
+            listOf(
+                Triple("Position", PropRef.Location, "location"),
+                Triple("Scale", PropRef.Scale, "scale"),
+                Triple("Rotation", PropRef.Rotation, "rotation"),
+                Triple("Opacity", PropRef.Opacity, "opacity"),
+                Triple("Anchor / Pivot", PropRef.Pivot, "pivot"),
+                Triple("Skew", PropRef.Skew, "skew"),
+            )
+        }
+        var pickedProp by remember(targetLayer.id) { mutableStateOf<Pair<String, PropRef>?>(null) }
+        val activeProp = pickedProp
+        if (activeProp == null) {
+            AppDialog(
+                onDismissRequest = { exprOpen = false; onDismiss() },
+                title = { Text("Property Expressions", color = Am.OnDark) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for ((label, propRef, _) in props) {
+                            val hasExpr = !targetLayer.element(propRef)?.get(app.absentmotion.model.EXPRESSION_ATTR).isNullOrBlank()
+                            MenuRow(if (hasExpr) "$label  (active)" else label, divider = true) {
+                                pickedProp = label to propRef
+                            }
+                        }
+                    }
+                },
+                confirmButton = { DialogPill("Close") { exprOpen = false; onDismiss() } },
+                containerColor = Am.Field,
+            )
+        } else {
+            ExpressionSheet(
+                state = state,
+                layer = targetLayer,
+                ref = activeProp.second,
+                propertyLabel = activeProp.first,
+                onClose = { pickedProp = null; exprOpen = false; onDismiss() },
+            )
+        }
         return
     }
     if (mixerOpen) {
