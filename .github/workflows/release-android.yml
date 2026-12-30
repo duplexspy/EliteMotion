@@ -6,7 +6,7 @@ on:
       tag:
         description: Release tag name (for example elite-v6.0.0)
         required: true
-        default: elite-v6.4.0
+        default: elite-v6.5.0
   push:
     tags:
       - 'elite-v*'
@@ -122,12 +122,10 @@ jobs:
           else
             gh release create "$RELEASE_TAG" "$APK_FILE" --repo "$GITHUB_REPOSITORY" \
               --title "Elite Motion $RELEASE_TAG" \
-              --notes "Elite Motion v6.4.0 Android APK (arm64-v8a, Android 13+, package app.elitemotion):
-          - Full UI wiring: Roto Brush, Tracker Upgrades sheet, Wave 5A Workflow Quick Actions (Slip, 9-Point Anchor, Stagger, Batch Rename, Ease Copy, FX Console, Quick Dock) in Editor Menus
-          - Home -> Tools: 10 new Offline Suite Tools cards + interactive preview dialogs (Blur Pad, Frame Grabber, Audio -14 LUFS, Palette/LUT, VFR Fixer, etc.)
-          - Settings -> Backup: Google Drive Backup card (drive.file scope, Wi-Fi-only, Light/Full mode, auto-backup on close, version retention)
-          - Wave 5B Effects in Elite Motion category: Deep Glow, Unmultiply (Alpha), Halation & Film Bloom, Velocity Chromatic (192x192 WebP thumbnails)
-          - Wave 5C Smart Audio Tools (Auto-Silence / Jump-Cuts, Smooth Audio Ducking, Mastering Presets, Auto-Censor Bleep, Karaoke highlight)
-          - Wave 5D Power Tools (RAM Preview Cache Bar, Unused/Duplicate Asset Cleaner, Version Snapshot Diff, .elitetpl templates, Multi-Cam waveform sync, Cloudflare QR pairing payload)
-          - Fixed Property Expressions (ExpressionBaker + multi-property picker), combined Speed + Time Remap graphs, and apk_check.py for app.elitemotion"
+              --notes "Elite Motion v6.5.0 Android APK (arm64-v8a, Android 13+, package app.elitemotion):
+          - All 10 Home -> Tools Suite Utilities now use real Android file pickers and on-device execution saving real outputs to EliteMotionTools/ (SuiteToolRunner.kt)
+          - Fixed Roto Brush preview: RotoFrameLoader loads the actual video frame / image behind the canvas with live checkerboard, red-tint, and alpha-only overlays + loading indicator & Clear button
+          - Wired Wave 5C Smart Audio Tools (Auto-Silence / Jump-Cuts, Smooth Audio Ducking, Mastering Presets, Auto-Censor Bleep) into Editor Menus
+          - Wired Wave 5D Power Tools (RAM Preview Cache Bar, Unused/Duplicate Asset Cleaner, Version Snapshot Diff, .elitetpl templates, Multi-Cam sync, Cloudflare QR pairing URI) into Editor Menus
+          - Fixed remaining Home page 'Absent Motion' title (HomeTitle.kt -> Elite Motion / ELM) + About/SettingsDrawer/CrashLogs/ReportSheet/FrameGrabScreen + 228 localized strings (ja, ko, te, zh-rCN, zh-rTW)"
           fi

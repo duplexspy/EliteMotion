@@ -128,9 +128,13 @@ import app.absentmotion.tools.LinkSite
 import app.absentmotion.tools.Quality
 import app.absentmotion.tools.SaveMode
 import app.absentmotion.tools.SavedMedia
+import androidx.activity.result.contract.ActivityResultContracts
+import app.absentmotion.platform.rememberLauncherForActivityResult
 import app.absentmotion.tools.StandaloneToolId
 import app.absentmotion.tools.StandaloneToolSpec
 import app.absentmotion.tools.StandaloneToolsCatalog
+import app.absentmotion.tools.SuiteToolResult
+import app.absentmotion.tools.SuiteToolRunner
 import app.absentmotion.platform.videoDownloader
 import app.absentmotion.tools.defaultQuality
 import app.absentmotion.tools.findMediaLink
@@ -468,46 +472,272 @@ private fun SuiteToolCard(
 
 @Composable
 private fun SuiteToolDialog(spec: StandaloneToolSpec, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val inputs = spec.inputTypes.joinToString(", ") { it.uppercase(Locale.ROOT) }
     val outputs = spec.outputFormats.joinToString(", ") { it.uppercase(Locale.ROOT) }
+    val isMultiPick = spec.id == StandaloneToolId.VIDEO_MERGER || spec.id == StandaloneToolId.BATCH_IMAGE_CONVERTER
+    val mimeTypes = remember(spec.id) {
+        when (spec.id) {
+            StandaloneToolId.FRAME_GRABBER,
+            StandaloneToolId.METADATA_VFR_FIXER,
+            StandaloneToolId.SPEED_REVERSER,
+            StandaloneToolId.VIDEO_MERGER,
+            -> arrayOf("video/*")
+            StandaloneToolId.BATCH_IMAGE_CONVERTER -> arrayOf("image/*")
+            StandaloneToolId.AUDIO_CONVERTER_NORMALIZER -> arrayOf("audio/*", "video/*")
+            else -> arrayOf("image/*", "video/*")
+        }
+    }
+
+    var selectedUris by remember(spec.id) { mutableStateOf<List<Uri>>(emptyList()) }
+    var running by remember(spec.id) { mutableStateOf(false) }
+    var result by remember(spec.id) { mutableStateOf<SuiteToolResult?>(null) }
+
+    var frameStepIdx by remember(spec.id) { mutableIntStateOf(1) }
+    var frameFmtIdx by remember(spec.id) { mutableIntStateOf(0) }
+    var batchFmtIdx by remember(spec.id) { mutableIntStateOf(0) }
+    var batchMaxIdx by remember(spec.id) { mutableIntStateOf(1) }
+    var aspectIdx by remember(spec.id) { mutableIntStateOf(0) }
+    var thumbTitle by remember(spec.id) { mutableStateOf("Elite Motion") }
+    var lufsIdx by remember(spec.id) { mutableIntStateOf(1) }
+    var spotXIdx by remember(spec.id) { mutableIntStateOf(1) }
+    var spotYIdx by remember(spec.id) { mutableIntStateOf(1) }
+    var spotRIdx by remember(spec.id) { mutableIntStateOf(1) }
+    var speedIdx by remember(spec.id) { mutableIntStateOf(0) }
+
+    fun execute(uris: List<Uri>) {
+        if (uris.isEmpty() || running) return
+        running = true
+        result = null
+        val frameSteps = listOf(15, 30, 60, 120)
+        val frameFormats = listOf("png", "webp", "jpg")
+        val batchFormats = listOf("webp", "jpg", "png")
+        val batchMaxSizes = listOf(1080, 1920, 2560)
+        val aspects = listOf(1080 to 1920, 1080 to 1080, 1080 to 1350, 1920 to 1080)
+        val lufsTargets = listOf(-16.0, -14.0, -12.0, -9.0)
+        val normCoords = listOf(0.25f, 0.50f, 0.75f)
+        val spotRadii = listOf(0.05f, 0.08f, 0.14f)
+        val speedValues = listOf(0.5f, 2.0f, -1.0f, -2.0f)
+        scope.launch {
+            val out = withContext(Dispatchers.IO) {
+                when (spec.id) {
+                    StandaloneToolId.FRAME_GRABBER -> SuiteToolRunner.runFrameGrabber(
+                        context = context,
+                        uri = uris.first(),
+                        everyNFrames = frameSteps[frameStepIdx],
+                        maxFrames = 12,
+                        format = frameFormats[frameFmtIdx],
+                    )
+                    StandaloneToolId.BATCH_IMAGE_CONVERTER -> SuiteToolRunner.runBatchImageConverter(
+                        context = context,
+                        uris = uris,
+                        format = batchFormats[batchFmtIdx],
+                        maxSizePx = batchMaxSizes[batchMaxIdx],
+                        quality = 88,
+                    )
+                    StandaloneToolId.ASPECT_BLUR_PAD -> {
+                        val (tw, th) = aspects[aspectIdx]
+                        SuiteToolRunner.runAspectBlurPad(context, uris.first(), tw, th)
+                    }
+                    StandaloneToolId.PALETTE_LUT_EXTRACTOR -> SuiteToolRunner.runPaletteLutExtractor(context, uris.first())
+                    StandaloneToolId.METADATA_VFR_FIXER -> SuiteToolRunner.runMetadataVfrProbe(context, uris.first())
+                    StandaloneToolId.THUMBNAIL_MAKER -> SuiteToolRunner.runThumbnailMaker(context, uris.first(), thumbTitle)
+                    StandaloneToolId.VIDEO_MERGER -> SuiteToolRunner.runVideoMerger(context, uris)
+                    StandaloneToolId.AUDIO_CONVERTER_NORMALIZER -> SuiteToolRunner.runAudioNormalizer(
+                        context = context,
+                        uri = uris.first(),
+                        targetLufs = lufsTargets[lufsIdx],
+                    )
+                    StandaloneToolId.SPOT_WATERMARK_CLEANER -> SuiteToolRunner.runSpotCleaner(
+                        context = context,
+                        uri = uris.first(),
+                        cxNorm = normCoords[spotXIdx],
+                        cyNorm = normCoords[spotYIdx],
+                        radiusNorm = spotRadii[spotRIdx],
+                    )
+                    StandaloneToolId.SPEED_REVERSER -> SuiteToolRunner.runSpeedReverser(
+                        context = context,
+                        uri = uris.first(),
+                        speedFactor = speedValues[speedIdx],
+                    )
+                }
+            }
+            result = out
+            running = false
+        }
+    }
+
+    val singlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            selectedUris = listOf(uri)
+            execute(listOf(uri))
+        }
+    }
+    val multiPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            selectedUris = uris
+            execute(uris)
+        }
+    }
+
+    fun pickFiles() {
+        if (running) return
+        if (isMultiPick) multiPicker.launch(mimeTypes) else singlePicker.launch(mimeTypes)
+    }
+
     AppDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!running) onDismiss() },
         containerColor = Am.Panel,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(spec.title, color = Am.OnDark, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     SuiteBadgeChip(spec.category, highlighted = false)
-                    if (spec.offlineReady) SuiteBadgeChip("Offline ready", highlighted = true)
+                    if (spec.offlineReady) SuiteBadgeChip("On-device", highlighted = true)
                 }
             }
         },
         text = {
             Column(
-                Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
                     spec.subtitle,
                     color = Am.OnDark.copy(alpha = 0.85f),
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
                 )
                 Column(
                     Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
                         .background(Am.Field)
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text("Input formats: $inputs", color = Am.OnDark, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    Text("Output formats: $outputs", color = Am.OnDark, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text("Inputs: $inputs · Outputs: $outputs", color = Am.OnDark.copy(alpha = 0.9f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        "Output folder: ${SuiteToolRunner.outputDir(context).absolutePath}",
+                        color = Am.OnDark.copy(alpha = 0.65f),
+                        fontSize = 11.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                SuiteToolInteractivePreview(spec)
+                SuiteToolControls(
+                    spec = spec,
+                    frameStepIdx = frameStepIdx,
+                    onFrameStep = { frameStepIdx = it },
+                    frameFmtIdx = frameFmtIdx,
+                    onFrameFmt = { frameFmtIdx = it },
+                    batchFmtIdx = batchFmtIdx,
+                    onBatchFmt = { batchFmtIdx = it },
+                    batchMaxIdx = batchMaxIdx,
+                    onBatchMax = { batchMaxIdx = it },
+                    aspectIdx = aspectIdx,
+                    onAspect = { aspectIdx = it },
+                    thumbTitle = thumbTitle,
+                    onThumbTitle = { thumbTitle = it },
+                    lufsIdx = lufsIdx,
+                    onLufs = { lufsIdx = it },
+                    spotXIdx = spotXIdx,
+                    onSpotX = { spotXIdx = it },
+                    spotYIdx = spotYIdx,
+                    onSpotY = { spotYIdx = it },
+                    spotRIdx = spotRIdx,
+                    onSpotR = { spotRIdx = it },
+                    speedIdx = speedIdx,
+                    onSpeed = { speedIdx = it },
+                )
+                if (selectedUris.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            "Selected: ${selectedUris.size} file(s)",
+                            Modifier.weight(1f),
+                            color = Am.OnDark.copy(alpha = 0.8f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        SuiteChoiceChip("Change file", selected = false) { pickFiles() }
+                    }
+                }
+                if (running) {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Am.Field)
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        CircularProgressIndicator(Modifier.size(18.dp), color = Am.Accent, strokeWidth = 2.dp)
+                        Text("Processing on device...", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+                result?.let { res ->
+                    SuiteToolResultCard(res)
+                }
             }
         },
-        confirmButton = { DialogPill(stringResource(R.string.ok)) { onDismiss() } },
+        dismissButton = {
+            DialogPill("Close", primary = false) { if (!running) onDismiss() }
+        },
+        confirmButton = {
+            val label = when {
+                running -> "Running..."
+                selectedUris.isEmpty() -> if (isMultiPick) "Pick Files & Run" else "Pick File & Run"
+                else -> "Run Again"
+            }
+            DialogPill(label) {
+                if (running) return@DialogPill
+                if (selectedUris.isEmpty()) pickFiles() else execute(selectedUris)
+            }
+        },
     )
+}
+
+@Composable
+private fun SuiteToolResultCard(res: SuiteToolResult) {
+    val accent = if (res.ok) Am.Accent else androidx.compose.ui.graphics.Color(0xFFE56B6F)
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(accent.copy(alpha = 0.14f))
+            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(res.summary, color = accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        res.details.forEach { line ->
+            Text(line, color = Am.OnDark.copy(alpha = 0.9f), fontSize = 12.sp, lineHeight = 16.sp)
+        }
+        if (res.files.isNotEmpty()) {
+            Spacer(Modifier.height(2.dp))
+            Text("Saved output(s):", color = Am.OnDark, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            res.files.take(6).forEach { file ->
+                Text(
+                    "${file.name} (${formatBytes(file.length())})",
+                    color = Am.OnDark.copy(alpha = 0.85f),
+                    fontSize = 11.sp,
+                )
+            }
+            if (res.files.size > 6) {
+                Text("...and ${res.files.size - 6} more file(s)", color = Am.OnDark.copy(alpha = 0.7f), fontSize = 11.sp)
+            }
+            Text(
+                res.files.first().parentFile?.absolutePath.orEmpty(),
+                color = Am.OnDark.copy(alpha = 0.65f),
+                fontSize = 10.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 @Composable
@@ -544,7 +774,31 @@ private fun SuiteChoiceChip(label: String, selected: Boolean, onClick: () -> Uni
 }
 
 @Composable
-private fun SuiteToolInteractivePreview(spec: StandaloneToolSpec) {
+private fun SuiteToolControls(
+    spec: StandaloneToolSpec,
+    frameStepIdx: Int,
+    onFrameStep: (Int) -> Unit,
+    frameFmtIdx: Int,
+    onFrameFmt: (Int) -> Unit,
+    batchFmtIdx: Int,
+    onBatchFmt: (Int) -> Unit,
+    batchMaxIdx: Int,
+    onBatchMax: (Int) -> Unit,
+    aspectIdx: Int,
+    onAspect: (Int) -> Unit,
+    thumbTitle: String,
+    onThumbTitle: (String) -> Unit,
+    lufsIdx: Int,
+    onLufs: (Int) -> Unit,
+    spotXIdx: Int,
+    onSpotX: (Int) -> Unit,
+    spotYIdx: Int,
+    onSpotY: (Int) -> Unit,
+    spotRIdx: Int,
+    onSpotR: (Int) -> Unit,
+    speedIdx: Int,
+    onSpeed: (Int) -> Unit,
+) {
     Column(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
@@ -554,143 +808,97 @@ private fun SuiteToolInteractivePreview(spec: StandaloneToolSpec) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         when (spec.id) {
-            StandaloneToolId.ASPECT_BLUR_PAD -> {
-                val targets = listOf(
-                    Triple("9:16", 1080, 1920),
-                    Triple("1:1", 1080, 1080),
-                    Triple("4:5", 1080, 1350),
-                    Triple("16:9", 1920, 1080),
-                )
-                var chosen by remember { mutableIntStateOf(0) }
-                val target = targets[chosen]
-                val geo = StandaloneToolsCatalog.computeBlurPadGeometry(1920, 1080, target.second, target.third)
-                Text("Blur Pad Aspect Calculator (1920x1080 source)", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    targets.forEachIndexed { idx, item ->
-                        SuiteChoiceChip(item.first, chosen == idx) { chosen = idx }
-                    }
-                }
-                Text("Canvas: ${geo.outWidth} x ${geo.outHeight}", color = Am.OnDark.copy(alpha = 0.9f), fontSize = 12.sp)
-                Text(
-                    "Foreground: ${geo.contentWidth} x ${geo.contentHeight} at (${geo.contentX}, ${geo.contentY})",
-                    color = Am.Accent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
             StandaloneToolId.FRAME_GRABBER -> {
-                val steps = listOf(15, 30, 60, 120)
-                var chosen by remember { mutableIntStateOf(1) }
-                val every = steps[chosen]
-                val stamps = StandaloneToolsCatalog.frameGrabTimestampsMs(10_000L, every, 30f)
-                Text("Frame Grabber Preview (10s @ 30 fps)", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Step & Output Format (max 12 frames)", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    steps.forEachIndexed { idx, n ->
-                        SuiteChoiceChip("Every ${n}f", chosen == idx) { chosen = idx }
+                    listOf("Every 15f", "Every 30f", "Every 60f", "Every 120f").forEachIndexed { idx, label ->
+                        SuiteChoiceChip(label, frameStepIdx == idx) { onFrameStep(idx) }
                     }
                 }
-                Text("Extracted frames: ${stamps.size}", color = Am.Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Timestamps (ms): ${stamps.take(8).joinToString(", ")}${if (stamps.size > 8) "..." else ""}",
-                    color = Am.OnDark.copy(alpha = 0.85f),
-                    fontSize = 12.sp,
-                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("PNG", "WEBP", "JPG").forEachIndexed { idx, label ->
+                        SuiteChoiceChip(label, frameFmtIdx == idx) { onFrameFmt(idx) }
+                    }
+                }
             }
-            StandaloneToolId.AUDIO_CONVERTER_NORMALIZER -> {
-                val measuredList = listOf(-24.0, -18.0, -14.0, -10.0, -6.0)
-                var chosen by remember { mutableIntStateOf(1) }
-                val measured = measuredList[chosen]
-                val gain = StandaloneToolsCatalog.loudnessGainLinear(measured, -14.0)
-                val deltaDb = (-14.0 - measured).coerceIn(-24.0, 24.0)
-                Text("Loudness Normalizer (-14 LUFS Target)", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            StandaloneToolId.BATCH_IMAGE_CONVERTER -> {
+                Text("Target Format & Max Size", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    measuredList.forEachIndexed { idx, lufs ->
-                        SuiteChoiceChip("${lufs.toInt()} LUFS", chosen == idx) { chosen = idx }
+                    listOf("WEBP", "JPG", "PNG").forEachIndexed { idx, label ->
+                        SuiteChoiceChip(label, batchFmtIdx == idx) { onBatchFmt(idx) }
                     }
                 }
-                Text(
-                    "Gain adjustment: ${String.format(Locale.ROOT, "%+.1f dB (%.2fx linear)", deltaDb, gain)}",
-                    color = Am.Accent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("1080px", "1920px", "2560px").forEachIndexed { idx, label ->
+                        SuiteChoiceChip(label, batchMaxIdx == idx) { onBatchMax(idx) }
+                    }
+                }
+            }
+            StandaloneToolId.ASPECT_BLUR_PAD -> {
+                Text("Target Aspect Ratio", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("9:16 (1080x1920)", "1:1 (1080x1080)", "4:5 (1080x1350)", "16:9 (1920x1080)").forEachIndexed { idx, label ->
+                        SuiteChoiceChip(label, aspectIdx == idx) { onAspect(idx) }
+                    }
+                }
             }
             StandaloneToolId.PALETTE_LUT_EXTRACTOR -> {
-                var mode by remember { mutableIntStateOf(0) }
-                val samplePalette = remember {
-                    StandaloneToolsCatalog.extractDominantHexPalette(
-                        intArrayOf(
-                            0xFFFF8F66.toInt(), 0xFFFF8F66.toInt(), 0xFFFF8F66.toInt(),
-                            0xFF25272D.toInt(), 0xFF25272D.toInt(),
-                            0xFF3B82F6.toInt(), 0xFF22A06B.toInt(),
-                        ),
-                        count = 4,
-                    )
-                }
-                val preview = remember(mode, samplePalette) {
-                    if (mode == 0) {
-                        StandaloneToolsCatalog.exportGplPalette("Elite Palette", samplePalette).trim()
-                    } else {
-                        StandaloneToolsCatalog.generateIdentityCubeLut("Elite Identity", 2).lines().take(7).joinToString("\n")
-                    }
-                }
-                Text("Palette / LUT Generator Preview", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SuiteChoiceChip(".GPL Palette", mode == 0) { mode = 0 }
-                    SuiteChoiceChip(".CUBE LUT", mode == 1) { mode = 1 }
-                }
-                Text(
-                    preview,
-                    color = Am.OnDark.copy(alpha = 0.88f),
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
-                )
+                Text("Extracts real dominant hex palette (.gpl) + 3D LUT (.cube)", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             StandaloneToolId.METADATA_VFR_FIXER -> {
-                var sample by remember { mutableIntStateOf(1) }
-                val probe = remember(sample) {
-                    val deltas = if (sample == 0) listOf(33.3, 33.4, 33.2, 33.3) else listOf(16.7, 33.4, 49.8, 25.0)
-                    StandaloneToolsCatalog.detectVfrFromDeltas(
-                        frameDeltasMs = deltas,
-                        nominalFps = 30.0,
-                        codec = "H.264",
-                        width = 1920,
-                        height = 1080,
-                        hdr = sample == 1,
-                    )
-                }
-                Text("VFR Detector Preview", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SuiteChoiceChip("CFR Sample", sample == 0) { sample = 0 }
-                    SuiteChoiceChip("VFR Sample", sample == 1) { sample = 1 }
-                }
-                Text(
-                    "${probe.codec} · ${probe.width}x${probe.height} · ${probe.nominalFps.toInt()} fps · HDR: ${if (probe.hdr) "Yes" else "No"}",
-                    color = Am.OnDark.copy(alpha = 0.85f),
-                    fontSize = 12.sp,
-                )
-                Text(
-                    "Frame delta: ${String.format(Locale.ROOT, "%.1f–%.1f ms", probe.minFrameDeltaMs, probe.maxFrameDeltaMs)} · ${if (probe.isVfr) "VFR detected (convert to CFR)" else "Constant frame rate (CFR)"}",
-                    color = Am.Accent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                Text("Inspects real codec, resolution, bitrate, HDR & VFR vs CFR timing", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            StandaloneToolId.THUMBNAIL_MAKER -> {
+                Text("Thumbnail Title Text", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                BasicTextField(
+                    value = thumbTitle,
+                    onValueChange = onThumbTitle,
+                    singleLine = true,
+                    textStyle = TextStyle(color = Am.OnDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                    cursorBrush = SolidColor(Am.Accent),
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Am.Panel)
+                        .border(1.dp, Am.Accent.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
                 )
             }
-            else -> {
-                var selectedOut by remember { mutableIntStateOf(0) }
-                val chosenFormat = spec.outputFormats.getOrElse(selectedOut) { spec.outputFormats.firstOrNull().orEmpty() }
-                Text("Offline Pipeline Preview", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            StandaloneToolId.VIDEO_MERGER -> {
+                Text("Pick 2+ MP4 clips with matching codec & resolution to stitch cleanly.", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            StandaloneToolId.AUDIO_CONVERTER_NORMALIZER -> {
+                Text("Target Loudness", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    spec.outputFormats.forEachIndexed { idx, fmt ->
-                        SuiteChoiceChip(fmt.uppercase(Locale.ROOT), selectedOut == idx) { selectedOut = idx }
+                    listOf("-16 LUFS", "-14 LUFS", "-12 LUFS", "-9 LUFS").forEachIndexed { idx, label ->
+                        SuiteChoiceChip(label, lufsIdx == idx) { onLufs(idx) }
                     }
                 }
-                Text(
-                    "Ready locally · target format: ${chosenFormat.uppercase(Locale.ROOT)}",
-                    color = Am.Accent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+            }
+            StandaloneToolId.SPOT_WATERMARK_CLEANER -> {
+                Text("Spot Center & Radius", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("X 25%", "X 50%", "X 75%").forEachIndexed { idx, label ->
+                        SuiteChoiceChip(label, spotXIdx == idx) { onSpotX(idx) }
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Y 25%", "Y 50%", "Y 75%").forEachIndexed { idx, label ->
+                        SuiteChoiceChip(label, spotYIdx == idx) { onSpotY(idx) }
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("R 5%", "R 8%", "R 14%").forEachIndexed { idx, label ->
+                        SuiteChoiceChip(label, spotRIdx == idx) { onSpotR(idx) }
+                    }
+                }
+            }
+            StandaloneToolId.SPEED_REVERSER -> {
+                Text("Speed / Direction Preview Strip", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("0.5x Slow", "2.0x Fast", "Reverse 1x", "Reverse 2x").forEachIndexed { idx, label ->
+                        SuiteChoiceChip(label, speedIdx == idx) { onSpeed(idx) }
+                    }
+                }
             }
         }
     }

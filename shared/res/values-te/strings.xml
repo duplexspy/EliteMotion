@@ -88,7 +88,7 @@
     <string name="export_save_gif">GIF సేవ్</string>
     <string name="export_save_image">ఇమేజ్ సేవ్ చేయి</string>
     <string name="export_saving">సేవ్ అవుతోంది…</string>
-    <string name="keep_absentmotion_open_and_your_screen">ఎక్స్‌పోర్ట్ పూర్తయ్యే వరకు AbsentMotionని తెరిచి, స్క్రీన్‌ను ఆన్‌లో ఉంచండి.</string>
+    <string name="keep_absentmotion_open_and_your_screen">ఎక్స్‌పోర్ట్ పూర్తయ్యే వరకు Elite Motionని తెరిచి, స్క్రీన్‌ను ఆన్‌లో ఉంచండి.</string>
     <string name="gif">GIF</string>
     <string name="export">ఎక్స్‌పోర్ట్</string>
     <string name="also_keep_a_copy_as_a">టెంప్లేట్‌గా కూడా ఒక కాపీ ఉంచు</string>
@@ -391,7 +391,7 @@
     <string name="update_err_install">Android అప్‌డేట్ ఇన్‌స్టాల్ చేయలేకపోయింది.</string>
     <string name="update_err_auto_blocker">Samsung Auto Blocker ఈ అప్‌డేట్‌ను అడ్డుకుంటూ ఉండవచ్చు. Settings &gt; Security and privacy &gt; Auto Blockerలో ఆఫ్ చేసి, మళ్లీ ప్రయత్నించు ట్యాప్ చేసి అప్‌డేట్ చేయండి, కావాలంటే తర్వాత మళ్లీ ఆన్ చేయండి.</string>
     <string name="update_err_no_installer">ఈ పరికరంలో అప్‌డేట్ ఇన్‌స్టాల్ చేయగల ఇన్‌స్టాలర్ లేదు.</string>
-    <string name="update_err_settings">ఈ పరికరం ఇన్‌స్టాల్ అనుమతి సెట్టింగ్‌ను తెరవలేదు. సిస్టమ్ సెట్టింగ్‌లలో Install unknown apps కింద AbsentMotionకు అనుమతి ఇవ్వండి.</string>
+    <string name="update_err_settings">ఈ పరికరం ఇన్‌స్టాల్ అనుమతి సెట్టింగ్‌ను తెరవలేదు. సిస్టమ్ సెట్టింగ్‌లలో Install unknown apps కింద Elite Motionకు అనుమతి ఇవ్వండి.</string>
     <string name="update_err_removed">డౌన్‌లోడ్ అయిన అప్‌డేట్ ఈ పరికరంలో ఇక లేదు, అందుకే ఏమీ ఇన్‌స్టాల్ కాలేదు. మళ్లీ డౌన్‌లోడ్‌కు ప్రయత్నించండి.</string>
     <string name="update_err_interrupted">Elite Motion మూసుకుపోవడంతో అప్‌డేట్ పూర్తి కాలేదు. ఆగిన చోటి నుండి కొనసాగడానికి మళ్లీ ప్రయత్నించండి.</string>
     <string name="update_reconnecting">కనెక్షన్ పోయింది. మళ్లీ ప్రయత్నిస్తున్నాం…</string>
@@ -737,7 +737,7 @@
     <string name="community_ask_title">కమ్యూనిటీ తెరవాలా?</string>
     <string name="community_ask_note">కమ్యూనిటీ ట్యాబ్ ఇంటర్నెట్‌కు కనెక్ట్ అయి GitHub నుండి షేర్ చేసిన ప్రాజెక్ట్‌లు, ప్రీసెట్‌లు, ఎఫెక్ట్‌లను లోడ్ చేస్తుంది. మీరు కనెక్ట్ నొక్కే వరకు ఏమీ లోడ్ కాదు.</string>
     <string name="community_ask_button">కనెక్ట్</string>
-    <string name="community_too_new">కమ్యూనిటీ లైబ్రరీ చూడటానికి AbsentMotionను అప్‌డేట్ చేయండి</string>
+    <string name="community_too_new">కమ్యూనిటీ లైబ్రరీ చూడటానికి Elite Motionను అప్‌డేట్ చేయండి</string>
     <string name="community_filter_projects">ప్రాజెక్ట్‌లు</string>
     <string name="community_filter_presets">ప్రీసెట్‌లు</string>
     <string name="community_empty">ఇంకా ఎవరూ ఏమీ పంపలేదు</string>
@@ -848,7 +848,7 @@
     <string name="downloader_engine_missing">ముందు యాడ్-ఆన్ పొందండి.</string>
     <string name="downloader_engine_blocked">డౌన్‌లోడర్ ప్రోగ్రామ్ లేదు లేదా మీ యాంటీవైరస్ అడ్డుకుంది. అనుమతించండి, లేదా సెట్టింగ్‌లలో తీసేసి మళ్లీ పొందండి.</string>
     <string name="downloader_engine_broken">యాడ్-ఆన్ మొదలవలేదు. సెట్టింగ్‌లలో తీసేసి మళ్లీ పొందండి.</string>
-    <string name="downloader_restart">యాడ్-ఆన్ సెటప్ పూర్తి కావడానికి AbsentMotionను మూసి మళ్లీ తెరవండి.</string>
+    <string name="downloader_restart">యాడ్-ఆన్ సెటప్ పూర్తి కావడానికి Elite Motionను మూసి మళ్లీ తెరవండి.</string>
     <string name="downloader_engine_unavailable">వీడియో డౌన్‌లోడ్‌లకు 64-bit ప్రాసెసర్ ఉన్న ఫోన్ కావాలి.</string>
     <string name="downloader_engine_name">వీడియో డౌన్‌లోడర్ యాడ్-ఆన్</string>
     <string name="downloader_get_engine_first">ఈ లింక్‌లో ఏముందో చూడటానికి యాడ్-ఆన్ పొందండి.</string>
@@ -1159,9 +1159,9 @@
     <string name="export_error_cannot_encode">ఈ ఫోన్ %2$s వద్ద %1$s ఎన్‌కోడ్ చేయలేదు</string>
     <string name="unsupported_title">ఈ ఫోన్ ఎడిటర్‌ను నడపలేదు</string>
     <string name="unsupported_old_vulkan">Elite Motion ప్రివ్యూ, ఎక్స్‌పోర్ట్‌లను గ్రాఫిక్స్ చిప్‌తో Vulkan 1.1 ద్వారా గీస్తుంది, ఈ ఫోన్‌లో పాత Vulkan వెర్షన్ మాత్రమే ఉంది.</string>
-    <string name="unsupported_no_vulkan">ప్రివ్యూ, ఎక్స్‌పోర్ట్ గీయడానికి AbsentMotionకు అవసరమైన Vulkanను ఫోన్ గ్రాఫిక్స్ డ్రైవర్ మొదలుపెట్టలేదు.</string>
+    <string name="unsupported_no_vulkan">ప్రివ్యూ, ఎక్స్‌పోర్ట్ గీయడానికి Elite Motionకు అవసరమైన Vulkanను ఫోన్ గ్రాఫిక్స్ డ్రైవర్ మొదలుపెట్టలేదు.</string>
     <string name="unsupported_no_opengl">Elite Motion OpenGL ES 3.0 కూడా ప్రయత్నించింది, అదీ మొదలవలేదు.</string>
-    <string name="unsupported_driver_features">ప్రివ్యూ, ఎక్స్‌పోర్ట్ గీయడానికి AbsentMotionకు కావలసిన ఫీచర్‌లు ఫోన్ గ్రాఫిక్స్ డ్రైవర్‌లో లేవు.</string>
+    <string name="unsupported_driver_features">ప్రివ్యూ, ఎక్స్‌పోర్ట్ గీయడానికి Elite Motionకు కావలసిన ఫీచర్‌లు ఫోన్ గ్రాఫిక్స్ డ్రైవర్‌లో లేవు.</string>
     <string name="unsupported_skia">Elite Motion డ్రాయింగ్ ఇంజిన్ ఈ ఫోన్ గ్రాఫిక్స్ డ్రైవర్‌తో పనిచేయదు.</string>
     <string name="unsupported_unknown">Elite Motion డ్రాయింగ్ ఇంజిన్ ఈ ఫోన్‌లో మొదలవలేకపోయింది.</string>
     <string name="unsupported_still_usable">మీ ప్రాజెక్ట్‌లు, సెట్టింగ్‌లు, క్రాష్ లాగ్‌లు ఇంకా చూడవచ్చు, ప్రాజెక్ట్‌ల బ్యాకప్ తీసుకోవచ్చు. ఎడిటింగ్, ఎక్స్‌పోర్ట్‌కు డ్రాయింగ్ ఇంజిన్ కావాలి.</string>
@@ -1186,7 +1186,7 @@
     <string name="export_error_create">%2$sలో %1$s చేయలేము</string>
     <string name="export_error_folder">ఎక్స్‌పోర్ట్ ఫోల్డర్ %1$s చేయలేము లేదా దానిలో రాయలేము.</string>
     <string name="export_folder_not_folder">%1$s ఫోల్డర్ కాదు.</string>
-    <string name="export_error_windows_folder_access">Windows %1$sకు అనుమతి నిరాకరించింది. Controlled Folder Access (ransomware రక్షణ) AbsentMotionను అడ్డుకుంటూ ఉండవచ్చు. ఎక్స్‌పోర్ట్ ఫోల్డర్‌గా Downloads ఎంచుకుని చూడండి.</string>
+    <string name="export_error_windows_folder_access">Windows %1$sకు అనుమతి నిరాకరించింది. Controlled Folder Access (ransomware రక్షణ) Elite Motionను అడ్డుకుంటూ ఉండవచ్చు. ఎక్స్‌పోర్ట్ ఫోల్డర్‌గా Downloads ఎంచుకుని చూడండి.</string>
     <string name="export_error_write">%1$s రాయలేము</string>
     <string name="export_error_mp3_settings">MP3 ఎన్‌కోడర్ %1$s Hzను %2$s kbps వద్ద వాడలేదు</string>
     <string name="export_error_mp3">MP3 ఎన్‌కోడర్ విఫలమైంది</string>
@@ -1219,9 +1219,9 @@
     <string name="camera_resume_recording">రికార్డింగ్ కొనసాగు</string>
     <string name="camera_allow">కెమెరాను అనుమతించు</string>
     <string name="camera_open_settings">సెట్టింగ్‌లు తెరువు</string>
-    <string name="storage_permission_explain">ఈ Android వెర్షన్‌లో బ్యాకప్‌లు, ఎక్స్‌పోర్ట్‌లు, కెమెరా షాట్‌లను మీ ఫోల్డర్‌లలో సేవ్ చేయడానికి AbsentMotionకు స్టోరేజ్ అనుమతి కావాలి. మళ్లీ ప్రయత్నించి అనుమతించండి, లేదా యాప్ సెట్టింగ్‌లలో AbsentMotionకు Storage ఆన్ చేయండి.</string>
-    <string name="camera_permission_blocked">AbsentMotionకు కెమెరా అనుమతి ఆఫ్‌లో ఉంది. ఫోటోలు, వీడియోలు తీయడానికి యాప్ సెట్టింగ్‌లలో Camera (సౌండ్ కోసం Microphone) ఆన్ చేయండి.</string>
-    <string name="camera_permission_explain">మీ ప్రాజెక్ట్‌కు ఫోటోలు, వీడియోలు తీయడానికి Elite Motion కెమెరాను, వాటి సౌండ్ రికార్డ్ చేయడానికి మైక్రోఫోన్‌ను వాడుతుంది. అవి మీ గ్యాలరీలో DCIM/AbsentMotionలో సేవ్ అవుతాయి, ఈ పరికరంలోనే ఉంటాయి.</string>
+    <string name="storage_permission_explain">ఈ Android వెర్షన్‌లో బ్యాకప్‌లు, ఎక్స్‌పోర్ట్‌లు, కెమెరా షాట్‌లను మీ ఫోల్డర్‌లలో సేవ్ చేయడానికి Elite Motionకు స్టోరేజ్ అనుమతి కావాలి. మళ్లీ ప్రయత్నించి అనుమతించండి, లేదా యాప్ సెట్టింగ్‌లలో Elite Motionకు Storage ఆన్ చేయండి.</string>
+    <string name="camera_permission_blocked">Elite Motionకు కెమెరా అనుమతి ఆఫ్‌లో ఉంది. ఫోటోలు, వీడియోలు తీయడానికి యాప్ సెట్టింగ్‌లలో Camera (సౌండ్ కోసం Microphone) ఆన్ చేయండి.</string>
+    <string name="camera_permission_explain">మీ ప్రాజెక్ట్‌కు ఫోటోలు, వీడియోలు తీయడానికి Elite Motion కెమెరాను, వాటి సౌండ్ రికార్డ్ చేయడానికి మైక్రోఫోన్‌ను వాడుతుంది. అవి మీ గ్యాలరీలో DCIM/Elite Motionలో సేవ్ అవుతాయి, ఈ పరికరంలోనే ఉంటాయి.</string>
     <string name="camera_error_save_photo">ఫోటో సేవ్ చేయలేకపోయాం.</string>
     <string name="camera_error_photo">ఫోటో తీయలేకపోయాం.</string>
     <string name="camera_error_save_video">వీడియో సేవ్ చేయలేకపోయాం.</string>
@@ -1377,7 +1377,7 @@
     <string name="brushes_import_failed_title">బ్రష్‌లు జోడించలేకపోయాం</string>
     <string name="brushes_import_some_failed_title">కొన్ని బ్రష్‌లు జోడించలేకపోయాం</string>
     <string name="brush_reason_not_brush">బ్రష్ ఫైల్ కాదు</string>
-    <string name="brush_reason_unsupported">ఈ రకం బ్రష్ AbsentMotionలో వాడలేము</string>
+    <string name="brush_reason_unsupported">ఈ రకం బ్రష్ Elite Motionలో వాడలేము</string>
     <string name="brush_reason_no_tip">దాని బ్రష్ టిప్ ఫైల్ లోపల లేదు</string>
     <string name="brush_reason_damaged">ఫైల్ పాడైంది</string>
     <string name="brush_reason_too_large">ఫైల్ చాలా పెద్దది</string>
@@ -2468,7 +2468,7 @@
     <string name="export_audio_summary_lossless">%1$s · %2$s · %3$s</string>
     <string name="export_audio_hint">వీడియో ఫైల్ సౌండ్ సెట్టింగ్‌లు. %1$sలో %2$s ఆడియో పడుతుంది.</string>
     <string name="export_audio_hint_silent">ఈ ప్రాజెక్ట్‌లో ఇంకా సౌండ్ లేదు. మీరు జోడించాక ఈ సెట్టింగ్‌లు వాడతాం.</string>
-    <string name="export_audio_only_hint">Music/AbsentMotionలో సేవ్ అవుతుంది. WAV, FLAC ప్రతి వివరం ఉంచుతాయి; M4A, OGG, MP3 చిన్నవి.</string>
+    <string name="export_audio_only_hint">Music/Elite Motionలో సేవ్ అవుతుంది. WAV, FLAC ప్రతి వివరం ఉంచుతాయి; M4A, OGG, MP3 చిన్నవి.</string>
     <string name="export_running_audio">ఆడియో ఎక్స్‌పోర్టింగ్</string>
     <string name="export_interpolation_off_help">ప్రతి క్లిప్ తన సొంత ఫ్రేమ్‌లు చూపుతుంది. 60 fps ఎక్స్‌పోర్ట్‌లో 30 fps క్లిప్ ప్రతి ఫ్రేమ్‌ను రెండుసార్లు చూపుతుంది, కాబట్టి కదలిక కొంచెం మెట్లుగా కనిపించవచ్చు.</string>
     <string name="export_interpolation_blend_help">కొత్త మధ్య ఫ్రేమ్‌లు దగ్గరి రెండు ఫ్రేమ్‌లను క్విక్ క్రాస్-ఫేడ్‌లా కలుపుతాయి. ఎక్స్‌పోర్ట్ వేగం; వేగమైన కదలిక నీడలా కనిపించవచ్చు.</string>
@@ -2925,7 +2925,7 @@
     <string name="desk_create_asset">అసెట్ చేయి</string>
     <string name="desk_updates">అప్‌డేట్‌లు</string>
     <string name="desk_language_note">యాప్ భాషను ఎంచుకోండి.</string>
-    <string name="desk_language_restart">కొత్త భాష వాడటానికి AbsentMotionను రీస్టార్ట్ చేయండి.</string>
+    <string name="desk_language_restart">కొత్త భాష వాడటానికి Elite Motionను రీస్టార్ట్ చేయండి.</string>
     <string name="desk_menu">మెనూ</string>
     <string name="desk_system_title_bar">సిస్టమ్ టైటిల్ బార్ వాడు</string>
     <string name="desk_system_title_bar_note">Elite Motion తర్వాతిసారి మొదలైనప్పుడు అమలవుతుంది.</string>
@@ -3018,13 +3018,13 @@
     <string name="desk_tour_hint_export_close">ఎడిటర్‌కు తిరిగి రావడానికి ఎక్స్‌పోర్ట్ విండో పైన కుడి మూలలోని × క్లిక్ చేయండి.</string>
     <string name="desk_tutorial_page">పాఠాలు</string>
     <string name="desk_tutorial_page_note">ప్రాక్టీస్ ప్రాజెక్ట్‌లో చిన్న టూర్‌లు. మీ ప్రాజెక్ట్‌లు అలాగే ఉంటాయి.</string>
-    <string name="desk_welcome_title">AbsentMotionకు స్వాగతం</string>
+    <string name="desk_welcome_title">Elite Motionకు స్వాగతం</string>
     <string name="desk_welcome_body">మోషన్ గ్రాఫిక్స్‌కు ఉచిత ఎడిటర్. మొదలుపెట్టడానికి మీ భాష ఎంచుకోండి.</string>
     <string name="desk_welcome_updates_title">తాజాగా ఉండండి</string>
     <string name="desk_welcome_start">మొదలు</string>
     <string name="desk_camera_starting">కెమెరా మొదలవుతోంది…</string>
     <string name="desk_camera_none">కెమెరా లేదు. ఒకటి కనెక్ట్ చేసి, ఈ విండో మళ్లీ తెరవండి.</string>
-    <string name="desk_camera_failed">కెమెరా తెరవలేకపోయాం. దాన్ని వాడే ఇతర యాప్‌లు మూసి, సిస్టమ్ సెట్టింగ్‌లలో AbsentMotionకు కెమెరా, మైక్ అనుమతి ఉందో చూడండి.</string>
+    <string name="desk_camera_failed">కెమెరా తెరవలేకపోయాం. దాన్ని వాడే ఇతర యాప్‌లు మూసి, సిస్టమ్ సెట్టింగ్‌లలో Elite Motionకు కెమెరా, మైక్ అనుమతి ఉందో చూడండి.</string>
     <string name="desk_camera_no_sound">సౌండ్ లేదు</string>
     <string name="desk_camera_stop_recording">రికార్డింగ్ ఆపు</string>
     <string name="depth_order">లోతు క్రమం</string>
@@ -3435,7 +3435,7 @@
     <string name="send_scan_title">కోడ్ స్కాన్</string>
     <string name="send_show_code">నా కోడ్ చూపు</string>
     <string name="send_scan_instead">స్కాన్ చేయి</string>
-    <string name="send_scan_with">మరో పరికరంలోని AbsentMotionతో స్కాన్ చేయండి: టూల్స్ › %1$s</string>
+    <string name="send_scan_with">మరో పరికరంలోని Elite Motionతో స్కాన్ చేయండి: టూల్స్ › %1$s</string>
     <string name="send_wifi">రెండూ %1$sలో ఉండాలి</string>
     <string name="send_help">ఫోన్ కనెక్ట్ కావట్లేదా?</string>
     <string name="send_sending_to">%1$sకు పంపుతోంది</string>
@@ -3472,8 +3472,8 @@
     <string name="send_windows_title">ఫైర్‌వాల్‌లో Elite Motion అనుమతించు</string>
     <string name="send_windows_body">తర్వాత Windows అడుగుతుంది. మీ ఫోన్ ఈ కంప్యూటర్‌ను చేరడానికి Private networks టిక్ చేసి Allow ఎంచుకోండి.</string>
     <string name="send_help_mac">System Settings › Privacy &amp; Security › Local Networkలో Elite Motion ఆన్ చేయండి.</string>
-    <string name="send_help_windows">Windows Security › Firewall &amp; network protection › Allow an app through firewallలో AbsentMotionకు Private టిక్ చేయండి.</string>
-    <string name="send_help_linux">రెండు పరికరాలు ఒకే Wi-Fiలో ఉన్నాయని, ఏ ఫైర్‌వాల్ AbsentMotionను అడ్డుకోవడం లేదని చూడండి.</string>
+    <string name="send_help_windows">Windows Security › Firewall &amp; network protection › Allow an app through firewallలో Elite Motionకు Private టిక్ చేయండి.</string>
+    <string name="send_help_linux">రెండు పరికరాలు ఒకే Wi-Fiలో ఉన్నాయని, ఏ ఫైర్‌వాల్ Elite Motionను అడ్డుకోవడం లేదని చూడండి.</string>
     <string name="send_open_mac">System Settings తెరువు</string>
     <string name="send_open_windows">Windows Security తెరువు</string>
     <string name="ai_remove_object">వస్తువు తీసేయి</string>
@@ -3559,7 +3559,7 @@
     <string name="ctool_too_new">ఈ టూల్ వాడటానికి Elite Motion అప్‌డేట్ చేయండి.</string>
     <string name="ctool_turned_off">ఆఫ్</string>
     <string name="ctool_unchecked">చెక్ చేయలేదు: టూల్ వెరిఫికేషన్ ఆఫ్</string>
-    <string name="ctool_unknown_permission">ఈ టూల్ AbsentMotionకు తెలియని అనుమతి అడుగుతోంది: %1$s</string>
+    <string name="ctool_unknown_permission">ఈ టూల్ Elite Motionకు తెలియని అనుమతి అడుగుతోంది: %1$s</string>
     <string name="ctool_unreadable">main.js చదవలేము.</string>
     <string name="ctool_update">అప్‌డేట్</string>
     <string name="ctool_update_title">టూల్ అప్‌డేట్ చేయాలా?</string>
@@ -3781,7 +3781,7 @@
     <string name="live_lost">కనెక్షన్ పోయింది</string>
     <string name="live_edit_from_phone">ఫోన్ నుండి ఎడిట్</string>
     <string name="live_edit_computer">కంప్యూటర్ ప్రాజెక్ట్ ఎడిట్</string>
-    <string name="live_scan_with">మీ ఫోన్‌లోని AbsentMotionతో ఈ కోడ్ స్కాన్ చేయండి: హోమ్, లింక్ లేదా QR ఇంపోర్ట్, కంప్యూటర్ ప్రాజెక్ట్ ఎడిట్.</string>
+    <string name="live_scan_with">మీ ఫోన్‌లోని Elite Motionతో ఈ కోడ్ స్కాన్ చేయండి: హోమ్, లింక్ లేదా QR ఇంపోర్ట్, కంప్యూటర్ ప్రాజెక్ట్ ఎడిట్.</string>
     <string name="live_or_type">లేదా కోడ్ టైప్ చేయి</string>
     <string name="live_paired_with">%1$sతో పెయిర్</string>
     <string name="live_turn_off">ఆఫ్ చేయి</string>

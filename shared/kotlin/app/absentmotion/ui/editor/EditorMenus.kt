@@ -296,6 +296,8 @@ internal fun LayerMenu(state: EditorState, position: PopupPositionProvider = Rig
     var rotoOpen by remember { mutableStateOf(false) }
     var trackerUpgradesOpen by remember { mutableStateOf(false) }
     var quickActionsOpen by remember { mutableStateOf(false) }
+    var smartAudioOpen by remember { mutableStateOf(false) }
+    var powerToolsOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val media = state.selectedLayer?.mediaFill
     val video = media?.takeIf { it.video }
@@ -590,6 +592,36 @@ internal fun LayerMenu(state: EditorState, position: PopupPositionProvider = Rig
         val cache = remember(context) { RotoFrameCache(context.cacheDir) }
         val maskW = state.scene.width.coerceIn(64, 512)
         val maskH = state.scene.height.coerceIn(64, 512)
+        val fill = rotoLayer.mediaFill
+        val isVideo = fill?.video == true
+        val mediaUri = fill?.uri
+        val localTimeMs = if (fill != null) {
+            ((state.sampleMs - rotoLayer.startTime).coerceAtLeast(0) * fill.speed.coerceAtLeast(0.01f) + fill.inTime).toLong()
+        } else {
+            state.sampleMs.toLong()
+        }
+        val mediaLabel = fill?.let { f ->
+            state.scene.media(f.uri)?.filename?.ifBlank { f.uri.substringAfterLast('/') } ?: f.uri.substringAfterLast('/')
+        }.orEmpty()
+        var previewBitmap by remember(rotoLayer.id, mediaUri, localTimeMs) { mutableStateOf<android.graphics.Bitmap?>(null) }
+        var isLoadingFrame by remember(rotoLayer.id, mediaUri, localTimeMs) { mutableStateOf(!mediaUri.isNullOrBlank()) }
+        LaunchedEffect(rotoLayer.id, state.sampleMs, mediaUri, isVideo) {
+            if (mediaUri.isNullOrBlank()) {
+                previewBitmap = null
+                isLoadingFrame = false
+            } else {
+                isLoadingFrame = true
+                previewBitmap = withContext(Dispatchers.IO) {
+                    app.absentmotion.platform.RotoFrameLoader.loadFrameBitmap(
+                        context = context,
+                        uriString = mediaUri,
+                        timeMs = localTimeMs,
+                        isVideo = isVideo,
+                    )
+                }
+                isLoadingFrame = false
+            }
+        }
         Dialog(
             onDismissRequest = { rotoOpen = false; onDismiss() },
             properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -597,6 +629,9 @@ internal fun LayerMenu(state: EditorState, position: PopupPositionProvider = Rig
             RotoBrushScreen(
                 layerName = rotoLayer.label.ifBlank { rotoLayer.kind },
                 currentFrame = state.frame,
+                previewBitmap = previewBitmap,
+                isLoadingFrame = isLoadingFrame,
+                mediaLabel = mediaLabel,
                 onApply = { strokes, edge, output ->
                     val base = cache.load(rotoLayer.id, state.frame) ?: RotoMask(maskW, maskH)
                     val refined = RotoBrushEngine.applyStrokes(base, strokes).refined(edge)
@@ -838,6 +873,20 @@ internal fun LayerMenu(state: EditorState, position: PopupPositionProvider = Rig
         )
         return
     }
+    if (smartAudioOpen) {
+        SmartAudioToolsSheet(state = state) {
+            smartAudioOpen = false
+            onDismiss()
+        }
+        return
+    }
+    if (powerToolsOpen) {
+        PowerToolsSheet(state = state) {
+            powerToolsOpen = false
+            onDismiss()
+        }
+        return
+    }
     val exportLayer = state.selectedLayer
     if (layerExportOpen && exportLayer != null) {
         val layerName = exportLayer.label.ifBlank { exportLayer.kind }
@@ -955,6 +1004,8 @@ internal fun LayerMenu(state: EditorState, position: PopupPositionProvider = Rig
         MenuRow("Missing Fonts") { missingFontsOpen = true }
         MenuRow("Export Queue") { exportQueueOpen = true }
         MenuRow("Workflow Quick Actions") { quickActionsOpen = true }
+        MenuRow("Smart Audio Tools") { smartAudioOpen = true }
+        MenuRow("Power Tools") { powerToolsOpen = true }
         if (video != null) {
             MenuRow(stringResource(R.string.menu_extract_audio), enabled = state.selectedLayer?.remapped != true) {
                 scope.launch { state.askExtractAudio(context) }
