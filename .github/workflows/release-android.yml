@@ -6,7 +6,7 @@ on:
       tag:
         description: Release tag name (for example elite-v6.0.0)
         required: true
-        default: elite-v6.3.1
+        default: elite-v6.3.2
   push:
     tags:
       - 'elite-v*'
