@@ -128,6 +128,9 @@ import app.absentmotion.tools.LinkSite
 import app.absentmotion.tools.Quality
 import app.absentmotion.tools.SaveMode
 import app.absentmotion.tools.SavedMedia
+import app.absentmotion.tools.StandaloneToolId
+import app.absentmotion.tools.StandaloneToolSpec
+import app.absentmotion.tools.StandaloneToolsCatalog
 import app.absentmotion.platform.videoDownloader
 import app.absentmotion.tools.defaultQuality
 import app.absentmotion.tools.findMediaLink
@@ -228,6 +231,7 @@ internal fun ToolsTab(modifier: Modifier, store: ProjectStore, settings: AppSett
     var asking by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var userOpen by remember { mutableStateOf<app.absentmotion.tools.custom.InstalledTool?>(null) }
+    var suiteToolOpen by remember { mutableStateOf<StandaloneToolSpec?>(null) }
     val order = settings.toolOrder.filterNot { it in settings.toolsHidden }
     val more = settings.toolOrder.filter { it in settings.toolsHidden }
     LaunchedEffect(revision) {
@@ -294,6 +298,8 @@ internal fun ToolsTab(modifier: Modifier, store: ProjectStore, settings: AppSett
         }
         Spacer(Modifier.height(16.dp))
         AddedToolsSection { userOpen = it }
+        Spacer(Modifier.height(20.dp))
+        SuiteToolsSection { suiteToolOpen = it }
         Spacer(Modifier.height(28.dp))
         ToolsFooter()
         if (asking) AppDialog(
@@ -322,6 +328,372 @@ internal fun ToolsTab(modifier: Modifier, store: ProjectStore, settings: AppSett
     if (customizing) CustomizeToolsSheet(settings) { onCustomizing(false) }
     if (adding) AddToolsSheet(settings) { adding = false }
     userOpen?.let { tool -> ToolPage(tool) { userOpen = null } }
+    suiteToolOpen?.let { spec -> SuiteToolDialog(spec) { suiteToolOpen = null } }
+}
+
+private fun suiteToolIcon(id: StandaloneToolId): ImageVector = when (id) {
+    StandaloneToolId.VIDEO_MERGER -> HomeIcons.Merge
+    StandaloneToolId.FRAME_GRABBER -> HomeIcons.FrameGrab
+    StandaloneToolId.BATCH_IMAGE_CONVERTER -> HomeIcons.ImageConvert
+    StandaloneToolId.ASPECT_BLUR_PAD -> HomeIcons.Split
+    StandaloneToolId.AUDIO_CONVERTER_NORMALIZER -> HomeIcons.Audio
+    StandaloneToolId.SPEED_REVERSER -> HomeIcons.Slowmo
+    StandaloneToolId.SPOT_WATERMARK_CLEANER -> HomeIcons.Compress
+    StandaloneToolId.PALETTE_LUT_EXTRACTOR -> HomeIcons.Gif
+    StandaloneToolId.METADATA_VFR_FIXER -> HomeIcons.Trim
+    StandaloneToolId.THUMBNAIL_MAKER -> HomeIcons.ProjectImporter
+}
+
+@Composable
+private fun SuiteToolsSection(onSelect: (StandaloneToolSpec) -> Unit) {
+    val tools = StandaloneToolsCatalog.all
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                "Suite Tools (10 Offline Utilities)",
+                Modifier.weight(1f),
+                color = Am.Navy,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Box(
+                Modifier.clip(RoundedCornerShape(8.dp))
+                    .background(Am.Accent.copy(alpha = 0.16f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    "OFFLINE",
+                    color = Am.Accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = if (maxWidth >= 680.dp) 2 else 1
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                tools.chunked(columns).forEach { row ->
+                    Row(
+                        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        row.forEach { spec ->
+                            key(spec.id) {
+                                SuiteToolCard(
+                                    spec = spec,
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    onClick = { onSelect(spec) },
+                                )
+                            }
+                        }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SuiteToolCard(
+    spec: StandaloneToolSpec,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 76.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Am.Panel)
+            .border(1.dp, Am.Field, RoundedCornerShape(12.dp))
+            .deskPress(12.dp)
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(44.dp).clip(CircleShape).background(Am.Field),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(suiteToolIcon(spec.id), null, Modifier.size(22.dp), tint = Am.Accent)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    spec.title,
+                    color = Am.OnDark,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Box(
+                    Modifier.clip(RoundedCornerShape(6.dp))
+                        .background(Am.Field)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        spec.category,
+                        color = Am.Accent,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+            Text(
+                spec.subtitle,
+                color = Am.OnDark.copy(alpha = 0.72f),
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Icon(HomeIcons.ChevronRight, null, Modifier.size(20.dp), tint = Am.OnDark.copy(alpha = 0.55f))
+    }
+}
+
+@Composable
+private fun SuiteToolDialog(spec: StandaloneToolSpec, onDismiss: () -> Unit) {
+    val inputs = spec.inputTypes.joinToString(", ") { it.uppercase(Locale.ROOT) }
+    val outputs = spec.outputFormats.joinToString(", ") { it.uppercase(Locale.ROOT) }
+    AppDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Am.Panel,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(spec.title, color = Am.OnDark, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SuiteBadgeChip(spec.category, highlighted = false)
+                    if (spec.offlineReady) SuiteBadgeChip("Offline ready", highlighted = true)
+                }
+            }
+        },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    spec.subtitle,
+                    color = Am.OnDark.copy(alpha = 0.85f),
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                )
+                Column(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Am.Field)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("Input formats: $inputs", color = Am.OnDark, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text("Output formats: $outputs", color = Am.OnDark, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+                SuiteToolInteractivePreview(spec)
+            }
+        },
+        confirmButton = { DialogPill(stringResource(R.string.ok)) { onDismiss() } },
+    )
+}
+
+@Composable
+private fun SuiteBadgeChip(label: String, highlighted: Boolean) {
+    Box(
+        Modifier.clip(RoundedCornerShape(6.dp))
+            .background(if (highlighted) Am.Accent.copy(alpha = 0.2f) else Am.Field)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
+        Text(
+            label,
+            color = if (highlighted) Am.Accent else Am.OnDark.copy(alpha = 0.8f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+@Composable
+private fun SuiteChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(RoundedCornerShape(8.dp))
+            .background(if (selected) Am.Accent else Am.Field)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        Text(
+            label,
+            color = if (selected) Am.OnAccent else Am.OnDark,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
+private fun SuiteToolInteractivePreview(spec: StandaloneToolSpec) {
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Am.Field.copy(alpha = 0.65f))
+            .border(1.dp, Am.Field, RoundedCornerShape(10.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        when (spec.id) {
+            StandaloneToolId.ASPECT_BLUR_PAD -> {
+                val targets = listOf(
+                    Triple("9:16", 1080, 1920),
+                    Triple("1:1", 1080, 1080),
+                    Triple("4:5", 1080, 1350),
+                    Triple("16:9", 1920, 1080),
+                )
+                var chosen by remember { mutableIntStateOf(0) }
+                val target = targets[chosen]
+                val geo = StandaloneToolsCatalog.computeBlurPadGeometry(1920, 1080, target.second, target.third)
+                Text("Blur Pad Aspect Calculator (1920x1080 source)", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    targets.forEachIndexed { idx, item ->
+                        SuiteChoiceChip(item.first, chosen == idx) { chosen = idx }
+                    }
+                }
+                Text("Canvas: ${geo.outWidth} x ${geo.outHeight}", color = Am.OnDark.copy(alpha = 0.9f), fontSize = 12.sp)
+                Text(
+                    "Foreground: ${geo.contentWidth} x ${geo.contentHeight} at (${geo.contentX}, ${geo.contentY})",
+                    color = Am.Accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            StandaloneToolId.FRAME_GRABBER -> {
+                val steps = listOf(15, 30, 60, 120)
+                var chosen by remember { mutableIntStateOf(1) }
+                val every = steps[chosen]
+                val stamps = StandaloneToolsCatalog.frameGrabTimestampsMs(10_000L, every, 30f)
+                Text("Frame Grabber Preview (10s @ 30 fps)", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    steps.forEachIndexed { idx, n ->
+                        SuiteChoiceChip("Every ${n}f", chosen == idx) { chosen = idx }
+                    }
+                }
+                Text("Extracted frames: ${stamps.size}", color = Am.Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Timestamps (ms): ${stamps.take(8).joinToString(", ")}${if (stamps.size > 8) "..." else ""}",
+                    color = Am.OnDark.copy(alpha = 0.85f),
+                    fontSize = 12.sp,
+                )
+            }
+            StandaloneToolId.AUDIO_CONVERTER_NORMALIZER -> {
+                val measuredList = listOf(-24.0, -18.0, -14.0, -10.0, -6.0)
+                var chosen by remember { mutableIntStateOf(1) }
+                val measured = measuredList[chosen]
+                val gain = StandaloneToolsCatalog.loudnessGainLinear(measured, -14.0)
+                val deltaDb = (-14.0 - measured).coerceIn(-24.0, 24.0)
+                Text("Loudness Normalizer (-14 LUFS Target)", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    measuredList.forEachIndexed { idx, lufs ->
+                        SuiteChoiceChip("${lufs.toInt()} LUFS", chosen == idx) { chosen = idx }
+                    }
+                }
+                Text(
+                    "Gain adjustment: ${String.format(Locale.ROOT, "%+.1f dB (%.2fx linear)", deltaDb, gain)}",
+                    color = Am.Accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            StandaloneToolId.PALETTE_LUT_EXTRACTOR -> {
+                var mode by remember { mutableIntStateOf(0) }
+                val samplePalette = remember {
+                    StandaloneToolsCatalog.extractDominantHexPalette(
+                        intArrayOf(
+                            0xFFFF8F66.toInt(), 0xFFFF8F66.toInt(), 0xFFFF8F66.toInt(),
+                            0xFF25272D.toInt(), 0xFF25272D.toInt(),
+                            0xFF3B82F6.toInt(), 0xFF22A06B.toInt(),
+                        ),
+                        count = 4,
+                    )
+                }
+                val preview = remember(mode, samplePalette) {
+                    if (mode == 0) {
+                        StandaloneToolsCatalog.exportGplPalette("Elite Palette", samplePalette).trim()
+                    } else {
+                        StandaloneToolsCatalog.generateIdentityCubeLut("Elite Identity", 2).lines().take(7).joinToString("\n")
+                    }
+                }
+                Text("Palette / LUT Generator Preview", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SuiteChoiceChip(".GPL Palette", mode == 0) { mode = 0 }
+                    SuiteChoiceChip(".CUBE LUT", mode == 1) { mode = 1 }
+                }
+                Text(
+                    preview,
+                    color = Am.OnDark.copy(alpha = 0.88f),
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                )
+            }
+            StandaloneToolId.METADATA_VFR_FIXER -> {
+                var sample by remember { mutableIntStateOf(1) }
+                val probe = remember(sample) {
+                    val deltas = if (sample == 0) listOf(33.3, 33.4, 33.2, 33.3) else listOf(16.7, 33.4, 49.8, 25.0)
+                    StandaloneToolsCatalog.detectVfrFromDeltas(
+                        frameDeltasMs = deltas,
+                        nominalFps = 30.0,
+                        codec = "H.264",
+                        width = 1920,
+                        height = 1080,
+                        hdr = sample == 1,
+                    )
+                }
+                Text("VFR Detector Preview", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SuiteChoiceChip("CFR Sample", sample == 0) { sample = 0 }
+                    SuiteChoiceChip("VFR Sample", sample == 1) { sample = 1 }
+                }
+                Text(
+                    "${probe.codec} · ${probe.width}x${probe.height} · ${probe.nominalFps.toInt()} fps · HDR: ${if (probe.hdr) "Yes" else "No"}",
+                    color = Am.OnDark.copy(alpha = 0.85f),
+                    fontSize = 12.sp,
+                )
+                Text(
+                    "Frame delta: ${String.format(Locale.ROOT, "%.1f–%.1f ms", probe.minFrameDeltaMs, probe.maxFrameDeltaMs)} · ${if (probe.isVfr) "VFR detected (convert to CFR)" else "Constant frame rate (CFR)"}",
+                    color = Am.Accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            else -> {
+                var selectedOut by remember { mutableIntStateOf(0) }
+                val chosenFormat = spec.outputFormats.getOrElse(selectedOut) { spec.outputFormats.firstOrNull().orEmpty() }
+                Text("Offline Pipeline Preview", color = Am.OnDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    spec.outputFormats.forEachIndexed { idx, fmt ->
+                        SuiteChoiceChip(fmt.uppercase(Locale.ROOT), selectedOut == idx) { selectedOut = idx }
+                    }
+                }
+                Text(
+                    "Ready locally · target format: ${chosenFormat.uppercase(Locale.ROOT)}",
+                    color = Am.Accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
 }
 
 @Composable

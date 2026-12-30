@@ -277,5 +277,8 @@
  "tvdamage",
  "posterizetime",
  "trails",
- "zap"
+ "zap",
+ "unmultiply",
+ "halation",
+ "velchroma"
 ]

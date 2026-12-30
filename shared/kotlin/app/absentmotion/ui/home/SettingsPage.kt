@@ -81,7 +81,9 @@ import app.absentmotion.i18n.currentLanguage
 import app.absentmotion.library.APP_BRAND_NAME
 import app.absentmotion.library.AppIconPreset
 import app.absentmotion.library.AppSettings
+import app.absentmotion.library.BackupMode
 import app.absentmotion.library.BrandingConfig
+import app.absentmotion.library.CloudBackupSettings
 import app.absentmotion.library.CustomLogoSpec
 import app.absentmotion.mcp.McpAuth
 import app.absentmotion.mcp.McpCommandLogEntry
@@ -91,6 +93,7 @@ import app.absentmotion.platform.ActivityResultContracts
 import app.absentmotion.platform.BackHandler
 import app.absentmotion.platform.Bitmap
 import app.absentmotion.platform.BitmapFactory
+import app.absentmotion.platform.GoogleDriveBackup
 import app.absentmotion.platform.LocalContext
 import app.absentmotion.platform.Toast
 import app.absentmotion.platform.Uri
@@ -497,7 +500,10 @@ private fun Page(
                     Appear(4) { SettingsBubble { Column(Modifier.padding(vertical = 4.dp)) { ProjectNewRows(settings) } } }
                 }
                 SettingsSection.Ai -> Appear(1) { SettingsBubble { Column(Modifier.padding(vertical = 6.dp)) { AiRows() } } }
-                SettingsSection.Backup -> Appear(1) { SettingsBubble { Column(Modifier.padding(vertical = 6.dp)) { BackupRows(settings, onRestored) } } }
+                SettingsSection.Backup -> {
+                    Appear(1) { SettingsBubble { Column(Modifier.padding(vertical = 6.dp)) { BackupRows(settings, onRestored) } } }
+                    Appear(2) { GoogleDriveBackupCard() }
+                }
                 SettingsSection.Help -> Appear(1) {
                     SettingsBubble {
                         Column(Modifier.padding(vertical = 4.dp)) {
@@ -537,6 +543,164 @@ private fun Page(
                     Appear(5) { EliteMotionSettingsCard(onOpenMcp, onOpenAppIcon, onOpenLayout, onOpenTimeline, onOpenVfx) }
                 }
                 SettingsSection.Tools, SettingsSection.Language -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoogleDriveBackupCard() {
+    val context = LocalContext.current
+    var driveSettings by remember { mutableStateOf(GoogleDriveBackup.loadSettings(context)) }
+    val archiveCount by produceState(0, driveSettings.keepVersions, driveSettings.enabled) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { GoogleDriveBackup.listLocalArchives(context).size }.getOrDefault(0)
+        }
+    }
+    fun update(next: CloudBackupSettings) {
+        val safe = next.copy(keepVersions = next.keepVersions.coerceIn(1, 50))
+        driveSettings = safe
+        GoogleDriveBackup.saveSettings(context, safe)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "Google Drive Backup",
+            Modifier.padding(start = 8.dp, top = 4.dp),
+            color = Am.HomeDim,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        SettingsBubble {
+            Column(Modifier.padding(vertical = 4.dp)) {
+                SwitchRow("Enable Google Drive Backup", driveSettings.enabled, enabled = true) {
+                    update(driveSettings.copy(enabled = it))
+                }
+                Divider(16.dp)
+                SwitchRow("Wi-Fi only", driveSettings.wifiOnly, enabled = driveSettings.enabled) {
+                    update(driveSettings.copy(wifiOnly = it))
+                }
+                Divider(16.dp)
+                SwitchRow("Auto-backup on project close", driveSettings.autoBackupOnClose, enabled = driveSettings.enabled) {
+                    update(driveSettings.copy(autoBackupOnClose = it))
+                }
+                Divider(16.dp)
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 18.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Backup mode",
+                        Modifier.weight(1f),
+                        color = Am.HomeInk,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BackupMode.entries.forEach { mode ->
+                            val selected = driveSettings.mode == mode
+                            Box(
+                                Modifier
+                                    .alpha(if (driveSettings.enabled) 1f else 0.5f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (selected) Am.Accent else Am.Field)
+                                    .clickable(enabled = driveSettings.enabled) {
+                                        update(driveSettings.copy(mode = mode))
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                            ) {
+                                Text(
+                                    mode.name,
+                                    color = if (selected) Am.OnAccent else Am.OnDark,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                }
+                Divider(16.dp)
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 18.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Keep last versions",
+                        Modifier.weight(1f),
+                        color = Am.HomeInk,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val canMinus = driveSettings.enabled && driveSettings.keepVersions > 1
+                        val canPlus = driveSettings.enabled && driveSettings.keepVersions < 50
+                        Box(
+                            Modifier
+                                .size(34.dp)
+                                .alpha(if (canMinus) 1f else 0.45f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Am.Field)
+                                .clickable(enabled = canMinus) {
+                                    update(driveSettings.copy(keepVersions = driveSettings.keepVersions - 1))
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("-", color = Am.OnDark, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text(
+                            driveSettings.keepVersions.toString(),
+                            Modifier.widthIn(min = 28.dp),
+                            color = Am.HomeInk,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                        )
+                        Box(
+                            Modifier
+                                .size(34.dp)
+                                .alpha(if (canPlus) 1f else 0.45f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Am.Field)
+                                .clickable(enabled = canPlus) {
+                                    update(driveSettings.copy(keepVersions = driveSettings.keepVersions + 1))
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("+", color = Am.OnDark, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Am.Panel)
+                        .border(1.dp, Am.Field, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        "Scope: drive.file (${GoogleDriveBackup.DRIVE_FILE_SCOPE})",
+                        color = Am.Accent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "OAuth setup: register package app.elitemotion and your release SHA-1 fingerprint as documented in docs/SIGNING.md to sync with '${driveSettings.folderName}'.",
+                        color = Am.OnDark.copy(alpha = 0.85f),
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                    )
+                    Text(
+                        "Local staged archives: $archiveCount",
+                        color = Am.OnDark,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
     }

@@ -1,0 +1,75 @@
+{
+ "id": "halation",
+ "name": "Halation & Film Bloom",
+ "category": "elitemotion",
+ "description": "Adds warm analog highlight halation, soft optical bloom, and subtle organic film grain.",
+ "params": [
+  {
+   "id": "threshold",
+   "label": "Threshold",
+   "type": "float",
+   "default": 0.58,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "intensity",
+   "label": "Intensity",
+   "type": "float",
+   "default": 0.9,
+   "min": 0.0,
+   "max": 3.0,
+   "step": 0.05
+  },
+  {
+   "id": "radius",
+   "label": "Halo Radius",
+   "type": "float",
+   "default": 28.0,
+   "min": 1.0,
+   "max": 100.0,
+   "step": 1.0
+  },
+  {
+   "id": "bloom",
+   "label": "Soft Bloom",
+   "type": "float",
+   "default": 0.35,
+   "min": 0.0,
+   "max": 2.0,
+   "step": 0.05
+  },
+  {
+   "id": "grain",
+   "label": "Film Grain",
+   "type": "float",
+   "default": 0.22,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "grainSize",
+   "label": "Grain Size",
+   "type": "float",
+   "default": 1.4,
+   "min": 0.5,
+   "max": 4.0,
+   "step": 0.1
+  },
+  {
+   "id": "color",
+   "label": "Halation Tint",
+   "type": "color",
+   "default": "#ff4a1c"
+  },
+  {
+   "id": "animate",
+   "label": "Animate Grain",
+   "type": "switch",
+   "default": true
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float threshold;\nuniform float intensity;\nuniform float radius;\nuniform float bloom;\nuniform float grain;\nuniform float grainSize;\nlayout(color) uniform half4 color;\nuniform float animate;\n\nfloat hash21(float2 p) {\n    p = fract(p * float2(123.34, 456.21));\n    p += dot(p, p + 45.32);\n    return fract(p.x * p.y);\n}\n\nfloat3 brightSample(half4 c) {\n    if (c.a <= 0.0001) return float3(0.0);\n    float3 rgb = float3(c.rgb / c.a);\n    float l = dot(rgb, float3(0.2126, 0.7152, 0.0722));\n    float m = smoothstep(threshold - 0.12, min(threshold + 0.18, 1.0), l);\n    return rgb * m * float(c.a);\n}\n\nhalf4 main(float2 coord) {\n    float2 safeSize = max(size, float2(1.0));\n    float2 maxC = safeSize - 1.0;\n    half4 base = image.eval(coord);\n    if (base.a <= 0.0001) return half4(0.0);\n    float3 baseRgb = float3(base.rgb / base.a);\n    float3 haloAccum = float3(0.0);\n    float haloW = 0.0001;\n    float3 bloomAccum = float3(0.0);\n    float bloomW = 0.0001;\n    for (int ring = 0; ring < 3; ring++) {\n        float f = ring == 0 ? 0.28 : (ring == 1 ? 0.62 : 1.0);\n        float rPx = f * radius;\n        float hw = 1.0 / (1.0 + f * f * 2.2);\n        float bw = 1.0 / (1.0 + f * 1.4);\n        float phase = float(ring) * 0.5235988;\n        for (int i = 0; i < 8; i++) {\n            float ang = phase + float(i) * 0.7853982;\n            float2 sc = clamp(coord + float2(cos(ang), sin(ang)) * rPx, float2(0.0), maxC);\n            float3 s = brightSample(image.eval(sc));\n            haloAccum += s * hw;\n            haloW += hw;\n            bloomAccum += s * bw;\n            bloomW += bw;\n        }\n    }\n    float3 haloSrc = haloAccum / haloW;\n    float haloLuma = dot(haloSrc, float3(0.35, 0.45, 0.20));\n    float3 haloLayer = float3(color.rgb) * haloLuma * intensity * 1.65;\n    float3 bloomLayer = (bloomAccum / bloomW) * bloom * 0.85;\n    float tSeed = animate > 0.5 ? floor(time * 24.0) * 17.13 : 0.0;\n    float2 gCoord = floor(coord / max(grainSize, 0.5)) + float2(tSeed, tSeed * 0.618);\n    float n1 = hash21(gCoord);\n    float n2 = hash21(gCoord + float2(37.2, 17.7));\n    float filmNoise = ((n1 + n2) - 1.0) * grain * 0.22;\n    float luma = dot(baseRgb, float3(0.2126, 0.7152, 0.0722));\n    float midWeight = 0.35 + 0.65 * (1.0 - abs(luma * 2.0 - 1.0));\n    float3 outRgb = baseRgb + bloomLayer;\n    outRgb = 1.0 - (1.0 - clamp(outRgb, 0.0, 1.0)) * (1.0 - clamp(haloLayer, 0.0, 1.0));\n    outRgb = clamp(outRgb + float3(filmNoise * midWeight), 0.0, 1.0);\n    return half4(half3(outRgb) * base.a, base.a);\n}\n"
+}

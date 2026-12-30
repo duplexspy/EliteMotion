@@ -43,6 +43,20 @@ import app.absentmotion.ui.AppDialog
 import app.absentmotion.ui.editor.panels.ExpressionSheet
 import app.absentmotion.ui.export.ExportQueueSheet
 import app.absentmotion.ui.home.DialogPill
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import app.absentmotion.editor.AnchorPreset
+import app.absentmotion.editor.EaseClipboard
+import app.absentmotion.editor.QuickActionDock
+import app.absentmotion.editor.QuickDockItem
+import app.absentmotion.editor.StaggerOrder
+import app.absentmotion.editor.WorkflowHelpers
+import app.absentmotion.model.formatFloats
+import app.absentmotion.model.keyframes
+import app.absentmotion.roto.RotoBrushEngine
+import app.absentmotion.roto.RotoFrameCache
+import app.absentmotion.roto.RotoMask
+import app.absentmotion.roto.RotoPropagator
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -279,6 +293,9 @@ internal fun LayerMenu(state: EditorState, position: PopupPositionProvider = Rig
     var onionOpen by remember { mutableStateOf(false) }
     var batchKfOpen by remember { mutableStateOf(false) }
     var curveLibOpen by remember { mutableStateOf(false) }
+    var rotoOpen by remember { mutableStateOf(false) }
+    var trackerUpgradesOpen by remember { mutableStateOf(false) }
+    var quickActionsOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val media = state.selectedLayer?.mediaFill
     val video = media?.takeIf { it.video }
@@ -568,6 +585,259 @@ internal fun LayerMenu(state: EditorState, position: PopupPositionProvider = Rig
         )
         return
     }
+    val rotoLayer = state.selectedLayer
+    if (rotoOpen && rotoLayer != null) {
+        val cache = remember(context) { RotoFrameCache(context.cacheDir) }
+        val maskW = state.scene.width.coerceIn(64, 512)
+        val maskH = state.scene.height.coerceIn(64, 512)
+        Dialog(
+            onDismissRequest = { rotoOpen = false; onDismiss() },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            RotoBrushScreen(
+                layerName = rotoLayer.label.ifBlank { rotoLayer.kind },
+                currentFrame = state.frame,
+                onApply = { strokes, edge, output ->
+                    val base = cache.load(rotoLayer.id, state.frame) ?: RotoMask(maskW, maskH)
+                    val refined = RotoBrushEngine.applyStrokes(base, strokes).refined(edge)
+                    cache.save(rotoLayer.id, state.frame, refined)
+                    state.edit { s ->
+                        s.update(rotoLayer.id) { l ->
+                            l.copy(
+                                node = l.node
+                                    .with("rotoOutput", output.name)
+                                    .with("rotoFeather", edge.featherPx.toString())
+                                    .with("rotoChoke", edge.chokePx.toString())
+                                    .with("rotoContrast", edge.contrast.toString())
+                                    .with("rotoStrokes", strokes.size.toString()),
+                            )
+                        }
+                    }
+                    Toast.makeText(context, "Roto mask saved (${cache.countCached(rotoLayer.id)} cached)", Toast.LENGTH_SHORT).show()
+                    rotoOpen = false
+                    onDismiss()
+                },
+                onFreeze = {
+                    val seed = cache.load(rotoLayer.id, state.frame) ?: RotoMask(maskW, maskH)
+                    val frozen = RotoPropagator.freezeToCache(cache, rotoLayer.id, mapOf(state.frame to seed))
+                    Toast.makeText(context, "Frozen ${frozen.cachedFrames} roto frame(s)", Toast.LENGTH_SHORT).show()
+                },
+                onClose = { rotoOpen = false; onDismiss() },
+            )
+        }
+        return
+    }
+    val trackLayer = state.selectedLayer
+    if (trackerUpgradesOpen && trackLayer != null) {
+        val candidates = remember(state.scene) {
+            state.scene.layers.map { it.id to it.label.ifBlank { it.kind } }
+        }
+        TrackerUpgradesSheet(
+            sourceLayerId = trackLayer.id,
+            sourceLayerName = trackLayer.label.ifBlank { trackLayer.kind },
+            sceneWidth = state.scene.width.coerceAtLeast(1),
+            sceneHeight = state.scene.height.coerceAtLeast(1),
+            sceneFps = state.scene.fps.coerceAtLeast(1),
+            targetCandidates = candidates,
+            onApply = { cfg ->
+                state.edit { s ->
+                    s.update(trackLayer.id) { l ->
+                        l.copy(
+                            node = l.node
+                                .with("trackSmoothing", cfg.smoothing.toString())
+                                .with("trackDecimate", cfg.decimateEpsilon.toString())
+                                .with("trackOcclusion", cfg.occlusionThreshold.toString())
+                                .with("trackTargetType", cfg.binding.targetType.name)
+                                .with("trackTargetId", cfg.binding.targetLayerId.toString())
+                                .with("trackOffsetX", cfg.offsetX.toString())
+                                .with("trackOffsetY", cfg.offsetY.toString()),
+                        )
+                    }
+                }
+                Toast.makeText(context, "Tracker binding set: ${cfg.binding.targetType.name}", Toast.LENGTH_SHORT).show()
+                trackerUpgradesOpen = false
+                onDismiss()
+            },
+            onDismiss = { trackerUpgradesOpen = false; onDismiss() },
+        )
+        return
+    }
+    if (quickActionsOpen) {
+        val catalog by state.engine.effects.collectAsState()
+        val fxNames = remember(catalog) { catalog.definitions.map { it.name }.sorted() }
+        var fxQuery by remember { mutableStateOf("") }
+        var easeState by remember { mutableStateOf(EaseClipboard.paste()) }
+        val dock = remember {
+            QuickActionDock().apply {
+                pin(QuickDockItem("slip", "Slip", "slip"))
+                pin(QuickDockItem("anchor", "Anchor", "anchor"))
+                pin(QuickDockItem("stagger", "Stagger", "stagger"))
+                pin(QuickDockItem("rename", "Rename", "rename"))
+            }
+        }
+        var dockCount by remember { mutableStateOf(dock.pinned().size) }
+        val fxResults = remember(fxQuery, fxNames) {
+            WorkflowHelpers.searchFxEntries(fxQuery, fxNames, limit = 8)
+        }
+        val activeLayer = state.selectedLayer
+        val targetLayers = remember(state.scene, state.selectedLayer?.id) {
+            val chosen = state.chosenLayers
+            if (chosen.isNotEmpty()) chosen else state.scene.layers
+        }
+        AppDialog(
+            onDismissRequest = { quickActionsOpen = false; onDismiss() },
+            title = { Text("Workflow Quick Actions", color = Am.OnDark) },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text("Slip Edit (preserves start/end)", color = Am.OnDark, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        QuickChip("-100ms", enabled = activeLayer != null) {
+                            if (activeLayer != null) {
+                                val maxDur = maxOf(state.scene.totalTime, activeLayer.endTime - activeLayer.startTime + 5000)
+                                state.edit { s -> s.update(activeLayer.id) { WorkflowHelpers.slipLayer(it, -100, maxDur) } }
+                                Toast.makeText(context, "Slipped -100ms", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        QuickChip("+100ms", enabled = activeLayer != null) {
+                            if (activeLayer != null) {
+                                val maxDur = maxOf(state.scene.totalTime, activeLayer.endTime - activeLayer.startTime + 5000)
+                                state.edit { s -> s.update(activeLayer.id) { WorkflowHelpers.slipLayer(it, 100, maxDur) } }
+                                Toast.makeText(context, "Slipped +100ms", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+
+                    Text("9-Point Anchor / Pivot", color = Am.OnDark, fontSize = 12.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val rows = listOf(
+                            listOf("TL" to AnchorPreset.TOP_LEFT, "TC" to AnchorPreset.TOP_CENTER, "TR" to AnchorPreset.TOP_RIGHT),
+                            listOf("ML" to AnchorPreset.MIDDLE_LEFT, "C" to AnchorPreset.CENTER, "MR" to AnchorPreset.MIDDLE_RIGHT),
+                            listOf("BL" to AnchorPreset.BOTTOM_LEFT, "BC" to AnchorPreset.BOTTOM_CENTER, "BR" to AnchorPreset.BOTTOM_RIGHT),
+                        )
+                        for (row in rows) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                for ((label, preset) in row) {
+                                    Box(Modifier.weight(1f)) {
+                                        QuickChip(label, enabled = activeLayer != null, fill = true) {
+                                            if (activeLayer != null) {
+                                                val (ax, ay) = WorkflowHelpers.anchorOffset(
+                                                    state.scene.width.toFloat().coerceAtLeast(1f),
+                                                    state.scene.height.toFloat().coerceAtLeast(1f),
+                                                    preset,
+                                                )
+                                                val oldZ = activeLayer.pivot.getOrElse(2) { 0f }
+                                                state.edit { s ->
+                                                    s.update(activeLayer.id) { l ->
+                                                        l.withValue(PropRef.Pivot, formatFloats(floatArrayOf(ax, ay, oldZ)))
+                                                    }
+                                                }
+                                                Toast.makeText(context, "Anchor: ${preset.name}", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Text("Stagger / Sequence (${targetLayers.size} layer(s))", color = Am.OnDark, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        StaggerOrder.entries.forEach { order ->
+                            QuickChip(order.name.replace('_', ' '), enabled = targetLayers.isNotEmpty()) {
+                                val updated = WorkflowHelpers.staggerLayers(targetLayers, 100, order)
+                                val byId = updated.associateBy { it.id }
+                                state.edit { s -> s.updateAll(byId.keys) { byId[it.id] ?: it } }
+                                Toast.makeText(context, "Staggered: ${order.name}", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+
+                    Text("Batch Rename", color = Am.OnDark, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        QuickChip("Rename Clip_01..", enabled = targetLayers.isNotEmpty()) {
+                            val updated = WorkflowHelpers.batchRename(targetLayers, "Clip", 1, 2)
+                            val byId = updated.associateBy { it.id }
+                            state.edit { s -> s.updateAll(byId.keys) { byId[it.id] ?: it } }
+                            Toast.makeText(context, "Renamed ${updated.size} layer(s)", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+
+                    Text("Ease Clipboard", color = Am.OnDark, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        QuickChip("Copy Ease", enabled = activeLayer != null) {
+                            val spec = activeLayer?.element(PropRef.Location)?.keyframes?.firstOrNull()?.e ?: "cubicBezier(0.42,0,0.58,1)"
+                            EaseClipboard.copy(spec)
+                            easeState = EaseClipboard.paste()
+                            Toast.makeText(context, "Ease copied", Toast.LENGTH_SHORT).show()
+                        }
+                        QuickChip("Paste Ease", enabled = activeLayer != null && easeState != null) {
+                            val spec = EaseClipboard.paste()
+                            if (activeLayer != null && spec != null) {
+                                state.edit { s -> s.update(activeLayer.id) { l -> l.copy(node = l.node.with("copiedEase", spec)) } }
+                                Toast.makeText(context, "Ease pasted", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                    Text(easeState?.let { "Clipboard: $it" } ?: "Clipboard: empty", color = Am.OnDarkDim, fontSize = 11.sp, maxLines = 1)
+
+                    Text("FX Console Quick Search", color = Am.OnDark, fontSize = 12.sp)
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(FieldShape)
+                            .background(Am.PanelInset)
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        BasicTextField(
+                            value = fxQuery,
+                            onValueChange = { fxQuery = it },
+                            singleLine = true,
+                            textStyle = TextStyle(color = Am.OnDark, fontSize = 13.sp),
+                            cursorBrush = SolidColor(Am.Accent),
+                            modifier = Modifier.fillMaxWidth(),
+                            decorationBox = { inner ->
+                                if (fxQuery.isEmpty()) Text("Search effects...", color = Am.OnDarkDim, fontSize = 13.sp)
+                                inner()
+                            },
+                        )
+                    }
+                    if (fxResults.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            fxResults.forEach { name ->
+                                QuickChip(name, enabled = true) {
+                                    fxQuery = name
+                                    Toast.makeText(context, "Selected FX: $name", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    }
+
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Am.PanelInset)
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Quick-Action Dock: $dockCount / 8 pinned", color = Am.OnDarkDim, fontSize = 11.sp)
+                            QuickChip("Pin FX", enabled = dockCount < 8) {
+                                if (dock.pin(QuickDockItem("fx", "FX", "fx"))) {
+                                    dockCount = dock.pinned().size
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { DialogPill("Close") { quickActionsOpen = false; onDismiss() } },
+            containerColor = Am.Field,
+        )
+        return
+    }
     val exportLayer = state.selectedLayer
     if (layerExportOpen && exportLayer != null) {
         val layerName = exportLayer.label.ifBlank { exportLayer.kind }
@@ -673,6 +943,8 @@ internal fun LayerMenu(state: EditorState, position: PopupPositionProvider = Rig
             }
             MenuRow("Property Expressions", divider = true) { exprOpen = true }
             MenuRow("Batch Keyframes") { batchKfOpen = true }
+            MenuRow("Roto Brush") { rotoOpen = true }
+            MenuRow("Tracker Upgrades") { trackerUpgradesOpen = true }
         }
         MenuRow("Audio Mixer", divider = true) { mixerOpen = true }
         MenuRow("Transcript & SRT/VTT") { transcriptOpen = true }
@@ -682,6 +954,7 @@ internal fun LayerMenu(state: EditorState, position: PopupPositionProvider = Rig
         MenuRow("Smart Media Relink") { relinkOpen = true }
         MenuRow("Missing Fonts") { missingFontsOpen = true }
         MenuRow("Export Queue") { exportQueueOpen = true }
+        MenuRow("Workflow Quick Actions") { quickActionsOpen = true }
         if (video != null) {
             MenuRow(stringResource(R.string.menu_extract_audio), enabled = state.selectedLayer?.remapped != true) {
                 scope.launch { state.askExtractAudio(context) }
@@ -738,6 +1011,28 @@ internal fun LayerMenu(state: EditorState, position: PopupPositionProvider = Rig
             state.midiMarkersOpen = true
             onDismiss()
         }
+    }
+}
+
+@Composable
+private fun QuickChip(
+    label: String,
+    enabled: Boolean,
+    fill: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier
+            .then(if (fill) Modifier.fillMaxWidth() else Modifier)
+            .height(30.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (enabled) Am.Button else Am.PanelInset)
+            .alpha(if (enabled) 1f else 0.5f)
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = Am.OnDark, fontSize = 11.sp, maxLines = 1)
     }
 }
 

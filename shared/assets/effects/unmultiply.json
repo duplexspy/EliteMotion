@@ -1,0 +1,70 @@
+{
+ "id": "unmultiply",
+ "name": "Unmultiply (Alpha)",
+ "category": "elitemotion",
+ "description": "Extracts clean transparency from black-background stock elements such as flares, smoke, and particles.",
+ "params": [
+  {
+   "id": "threshold",
+   "label": "Black Point",
+   "type": "float",
+   "default": 0.02,
+   "min": 0.0,
+   "max": 0.5,
+   "step": 0.005
+  },
+  {
+   "id": "gamma",
+   "label": "Alpha Gamma",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.2,
+   "max": 3.0,
+   "step": 0.02
+  },
+  {
+   "id": "softness",
+   "label": "Edge Softness",
+   "type": "float",
+   "default": 0.08,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "gain",
+   "label": "Color Gain",
+   "type": "float",
+   "default": 1.0,
+   "min": 0.25,
+   "max": 3.0,
+   "step": 0.05
+  },
+  {
+   "id": "invert",
+   "label": "Invert Alpha",
+   "type": "switch",
+   "default": false
+  },
+  {
+   "id": "mode",
+   "label": "Matte Source",
+   "type": "choice",
+   "default": 0,
+   "options": [
+    "Max Channel",
+    "Luminance",
+    "Red",
+    "Green",
+    "Blue"
+   ]
+  },
+  {
+   "id": "previewMatte",
+   "label": "Show Matte",
+   "type": "switch",
+   "default": false
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float threshold;\nuniform float gamma;\nuniform float softness;\nuniform float gain;\nuniform float invert;\nuniform float mode;\nuniform float previewMatte;\n\nhalf4 main(float2 coord) {\n    half4 src = image.eval(coord);\n    if (src.a <= 0.0001) return half4(0.0);\n    float3 rgb = float3(src.rgb / src.a);\n    float raw = 0.0;\n    if (mode < 0.5) {\n        raw = max(rgb.r, max(rgb.g, rgb.b));\n    } else if (mode < 1.5) {\n        raw = dot(rgb, float3(0.2126, 0.7152, 0.0722));\n    } else if (mode < 2.5) {\n        raw = rgb.r;\n    } else if (mode < 3.5) {\n        raw = rgb.g;\n    } else {\n        raw = rgb.b;\n    }\n    float lin = clamp((raw - threshold) / max(1.0 - threshold, 0.001), 0.0, 1.0);\n    float soft = smoothstep(threshold, threshold + max(softness, 0.001), raw);\n    float alpha = mix(lin, min(lin, soft), clamp(softness * 4.0, 0.0, 1.0));\n    alpha = pow(max(alpha, 0.0), 1.0 / max(gamma, 0.05));\n    if (invert > 0.5) {\n        alpha = 1.0 - alpha;\n    }\n    alpha = clamp(alpha * float(src.a), 0.0, 1.0);\n    if (previewMatte > 0.5) {\n        return half4(half3(alpha), half(1.0));\n    }\n    float3 recovered = clamp((rgb / max(raw, 0.002)) * gain, 0.0, 1.0);\n    return half4(half3(recovered) * half(alpha), half(alpha));\n}\n"
+}

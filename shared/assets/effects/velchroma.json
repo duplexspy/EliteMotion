@@ -1,0 +1,73 @@
+{
+ "id": "velchroma",
+ "name": "Velocity Chromatic",
+ "category": "elitemotion",
+ "description": "Applies radial chromatic aberration with subtle lens breathing and angular twist around a focal point.",
+ "params": [
+  {
+   "id": "strength",
+   "label": "Aberration",
+   "type": "float",
+   "default": 0.32,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "breathing",
+   "label": "Lens Breathing",
+   "type": "float",
+   "default": 0.06,
+   "min": -0.5,
+   "max": 0.5,
+   "step": 0.01
+  },
+  {
+   "id": "center",
+   "label": "Center",
+   "type": "point",
+   "default": [0.5, 0.5]
+  },
+  {
+   "id": "falloff",
+   "label": "Radial Falloff",
+   "type": "float",
+   "default": 1.8,
+   "min": 0.5,
+   "max": 4.0,
+   "step": 0.05
+  },
+  {
+   "id": "angleOffset",
+   "label": "Twist",
+   "type": "angle",
+   "default": 0.0,
+   "min": -180.0,
+   "max": 180.0,
+   "step": 1.0
+  },
+  {
+   "id": "samples",
+   "label": "Quality",
+   "type": "choice",
+   "default": 1,
+   "options": [
+    "Fast (3 Tap)",
+    "Smooth (7 Tap)",
+    "Ultra (11 Tap)"
+   ]
+  },
+  {
+   "id": "edgeMode",
+   "label": "Edges",
+   "type": "choice",
+   "default": 1,
+   "options": [
+    "Transparent",
+    "Clamp",
+    "Mirror"
+   ]
+  }
+ ],
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float strength;\nuniform float breathing;\nuniform float2 center;\nuniform float falloff;\nuniform float angleOffset;\nuniform float samples;\nuniform float edgeMode;\n\nhalf4 sampleUv(float2 uv, float2 safeSize) {\n    if (edgeMode < 0.5) {\n        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n            return half4(0.0);\n        }\n    } else if (edgeMode > 1.5) {\n        uv = 1.0 - abs(mod(uv, 2.0) - 1.0);\n    } else {\n        uv = clamp(uv, float2(0.0), float2(1.0));\n    }\n    return image.eval(clamp(uv * safeSize, float2(0.0), safeSize - 1.0));\n}\n\nhalf4 main(float2 coord) {\n    float2 safeSize = max(size, float2(1.0));\n    float2 uv = coord / safeSize;\n    float aspect = safeSize.x / safeSize.y;\n    float2 d = uv - center;\n    float2 dAspect = float2(d.x * aspect, d.y);\n    float dist = length(dAspect);\n    float weight = pow(clamp(dist * 1.4142, 0.0, 1.5), falloff);\n    float breath = 1.0 + breathing * (0.35 + 0.65 * sin(time * 2.4)) * (0.25 + dist);\n    float2 baseUv = center + d / max(breath, 0.25);\n    float rad = angleOffset * 0.01745329;\n    float ca = cos(rad);\n    float sa = sin(rad);\n    float2 rotDir = float2(d.x * ca - d.y * sa, d.x * sa + d.y * ca);\n    float2 offset = rotDir * (strength * 0.08 * weight);\n    int count = samples < 0.5 ? 3 : (samples < 1.5 ? 7 : 11);\n    float3 colSum = float3(0.0);\n    float3 wSum = float3(0.0001);\n    float aSum = 0.0;\n    float aW = 0.0001;\n    for (int i = 0; i < 11; i++) {\n        if (i >= count) break;\n        float t = count > 1 ? (float(i) / float(count - 1)) : 0.5;\n        float s = t * 2.0 - 1.0;\n        float2 suv = baseUv + offset * s;\n        half4 c = sampleUv(suv, safeSize);\n        float wR = clamp(1.0 - abs(t - 0.12) * 2.2, 0.0, 1.0);\n        float wG = clamp(1.0 - abs(t - 0.50) * 2.2, 0.0, 1.0);\n        float wB = clamp(1.0 - abs(t - 0.88) * 2.2, 0.0, 1.0);\n        float3 sw = float3(wR, wG, wB);\n        colSum += float3(c.rgb) * sw;\n        wSum += sw;\n        aSum += float(c.a);\n        aW += 1.0;\n    }\n    float3 finalRgb = colSum / wSum;\n    float finalA = clamp(aSum / aW, 0.0, 1.0);\n    return half4(half3(finalRgb), half(finalA));\n}\n"
+}

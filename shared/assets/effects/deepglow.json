@@ -1,226 +1,77 @@
 {
  "id": "deepglow",
  "name": "Deep Glow",
- "category": "color",
- "since": "5.0.0",
- "description": "A rich, bright glow that spreads far: a hot core near the layer that fades smoothly into a wide, soft haze.",
+ "category": "elitemotion",
+ "description": "Creates a physically inspired multi-radius glow with inverse-square falloff and optional chromatic spread.",
  "params": [
   {
-   "id": "blur",
+   "id": "threshold",
+   "label": "Threshold",
+   "type": "float",
+   "default": 0.45,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.01
+  },
+  {
+   "id": "radius",
    "label": "Radius",
    "type": "float",
-   "default": 60,
-   "min": 0,
-   "max": 500,
-   "step": 0.1
+   "default": 48.0,
+   "min": 1.0,
+   "max": 160.0,
+   "step": 1.0
   },
   {
    "id": "exposure",
    "label": "Exposure",
    "type": "float",
-   "default": 0,
-   "min": -6,
-   "max": 6,
-   "step": 0.01,
-   "when": {
-    "style": [
-     1
-    ]
-   }
+   "default": 1.35,
+   "min": 0.0,
+   "max": 4.0,
+   "step": 0.05
   },
   {
-   "id": "intensity",
-   "label": "Intensity",
+   "id": "spread",
+   "label": "Falloff Spread",
    "type": "float",
-   "default": 1,
-   "min": 0,
-   "max": 10,
-   "step": 0.01,
-   "when": {
-    "style": [
-     0
-    ]
-   }
+   "default": 1.25,
+   "min": 0.25,
+   "max": 3.0,
+   "step": 0.05
   },
   {
-   "id": "falloff",
-   "label": "Falloff",
+   "id": "chroma",
+   "label": "Chromatic Spread",
    "type": "float",
-   "default": 0.5,
-   "min": 0,
-   "max": 1,
+   "default": 0.15,
+   "min": 0.0,
+   "max": 1.0,
    "step": 0.01
-  },
-  {
-   "id": "threshold",
-   "label": "Threshold",
-   "type": "float",
-   "default": 0.4,
-   "min": 0,
-   "max": 1,
-   "step": 0.01,
-   "when": {
-    "style": [
-     1
-    ]
-   }
-  },
-  {
-   "id": "knee",
-   "label": "Threshold Softness",
-   "type": "float",
-   "default": 0.3,
-   "min": 0,
-   "max": 1,
-   "step": 0.01,
-   "when": {
-    "style": [
-     1
-    ]
-   }
-  },
-  {
-   "id": "opacity",
-   "label": "Glow Opacity",
-   "type": "float",
-   "default": 1,
-   "min": 0,
-   "max": 1,
-   "step": 0.01,
-   "percent": true
-  },
-  {
-   "id": "original",
-   "label": "Original Opacity",
-   "type": "float",
-   "default": 1,
-   "min": 0,
-   "max": 1,
-   "step": 0.01,
-   "percent": true
-  },
-  {
-   "id": "outside",
-   "label": "Outside Glow",
-   "type": "float",
-   "default": 1,
-   "min": 0,
-   "max": 1,
-   "step": 0.01,
-   "percent": true
-  },
-  {
-   "id": "saturation",
-   "label": "Saturation",
-   "type": "float",
-   "default": 0,
-   "min": -1,
-   "max": 1,
-   "step": 0.01
-  },
-  {
-   "id": "vibrance",
-   "label": "Vibrance",
-   "type": "float",
-   "default": 0,
-   "min": -1,
-   "max": 1,
-   "step": 0.01
-  },
-  {
-   "id": "hue",
-   "label": "Hue Shift",
-   "type": "angle",
-   "default": 0,
-   "min": -360,
-   "max": 360,
-   "step": 1
   },
   {
    "id": "tint",
-   "label": "Tint Color",
-   "type": "color",
-   "default": "#ffff8a3d"
-  },
-  {
-   "id": "tintAmount",
    "label": "Tint",
-   "type": "float",
-   "default": 0,
-   "min": 0,
-   "max": 1,
-   "step": 0.01,
-   "percent": true
+   "type": "color",
+   "default": "#d8ebff"
   },
   {
-   "id": "limit",
-   "label": "Threshold",
-   "type": "switch",
-   "default": false,
-   "when": {
-    "style": [
-     0
-    ]
-   }
-  },
-  {
-   "id": "low",
-   "label": "Threshold Low",
-   "type": "float",
-   "default": 0.5,
-   "min": 0,
-   "max": 1,
-   "step": 0.01,
-   "when": {
-    "limit": [
-     1
-    ]
-   }
-  },
-  {
-   "id": "high",
-   "label": "Threshold High",
-   "type": "float",
-   "default": 1,
-   "min": 0,
-   "max": 1,
-   "step": 0.01,
-   "when": {
-    "limit": [
-     1
-    ]
-   }
-  },
-  {
-   "id": "softness",
-   "label": "Threshold Softness",
-   "type": "float",
-   "default": 0.1,
-   "min": 0,
-   "max": 1,
-   "step": 0.01,
-   "when": {
-    "limit": [
-     1
-    ]
-   }
-  },
-  {
-   "id": "style",
-   "label": "Style",
+   "id": "blendMode",
+   "label": "Blend Mode",
    "type": "choice",
-   "default": 1,
+   "default": 0,
    "options": [
-    "Classic",
-    "Standard"
-   ],
-   "legacyDefault": 0,
-   "when": {
-    "style": [
-     0
-    ]
-   }
+    "Screen",
+    "Add",
+    "Glow Only"
+   ]
+  },
+  {
+   "id": "unmult",
+   "label": "Unmultiply Alpha",
+   "type": "switch",
+   "default": false
   }
  ],
- "sksl": "uniform shader image;\nuniform shader blurred;\nuniform shader wide;\nuniform shader wider;\nuniform float2 size;\nuniform float time;\nuniform float blur;\nuniform float intensity;\nuniform float falloff;\nuniform float opacity;\nuniform float original;\nuniform float outside;\nuniform float saturation;\nuniform float vibrance;\nuniform float hue;\nlayout(color) uniform half4 tint;\nuniform float tintAmount;\nuniform float limit;\nuniform float low;\nuniform float high;\nuniform float softness;\nuniform float style;\nuniform float exposure;\nuniform float threshold;\nuniform float knee;\nfloat luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }\nfloat4 pick(float2 p) {\n    float4 g = float4(blurred.eval(p));\n    if (limit > 0.5) {\n        float l = g.a > 0.0 ? luma(g.rgb / g.a) : 0.0;\n        float f = max(softness, 0.001);\n        g *= smoothstep(low - f, low, l) * (1.0 - smoothstep(high, high + f, l));\n    }\n    return g;\n}\nfloat3 grade(float3 g) {\n    float turn = radians(hue);\n    float3 k = float3(0.57735);\n    g = max(g * cos(turn) + cross(k, g) * sin(turn) + k * dot(k, g) * (1.0 - cos(turn)), 0.0);\n    float top = max(g.r, max(g.g, g.b));\n    float chroma = top > 0.0 ? (top - min(g.r, min(g.g, g.b))) / top : 0.0;\n    float y = luma(g);\n    g = max(float3(y) + (g - float3(y)) * (1.0 + saturation) * (1.0 + vibrance * (1.0 - chroma)), 0.0);\n    return mix(g, luma(g) * float3(tint.rgb), clamp(tintAmount, 0.0, 1.0) * float(tint.a));\n}\nfloat3 lin(float3 c) { return c * c * (c * 0.2 + 0.8); }\nfloat3 enc(float3 v) { return pow(max(v, 0.0), float3(1.0 / 2.2)); }\nfloat3 lit(float4 v) { return v.rgb * v.rgb; }\nhalf4 deep(float2 coord) {\n    float4 c = float4(image.eval(coord));\n    float f = clamp(falloff, 0.0, 1.0);\n    float w1 = exp2(-1.5 * (1.0 - f));\n    float w2 = exp2(-3.0 * (1.0 - f));\n    float3 g = lit(float4(blurred.eval(coord))) + w1 * lit(float4(wide.eval(coord))) + w2 * lit(float4(wider.eval(coord)));\n    g = grade(g) * exp2(exposure) * 4.0 * clamp(opacity, 0.0, 1.0);\n    g *= mix(clamp(outside, 0.0, 1.0), 1.0, c.a);\n    float a0 = c.a * clamp(original, 0.0, 1.0);\n    float3 b = c.a > 0.0 ? lin(clamp(c.rgb / c.a, 0.0, 1.0)) * a0 : float3(0.0);\n    float3 room = max(1.0 - b, 0.0001);\n    float3 y = b + room * (1.0 - exp(-g / room));\n    float glow = 1.0 - exp(-max(g.r, max(g.g, g.b)));\n    float a = a0 + (1.0 - a0) * glow;\n    return half4(half3(min(enc(y), float3(a))), half(a));\n}\nhalf4 main(float2 coord) {\n    if (style > 0.5) return deep(coord);\n    half4 c = image.eval(coord);\n    float reach = max(blur, 0.0) * 2.5;\n    float span = mix(2.5, 0.3, clamp(falloff, 0.0, 1.0));\n    float3 sum = pick(coord).rgb * 16.0;\n    float total = 16.0;\n    float2 d = float2(1.0, 0.0);\n    for (int i = 0; i < 48; i++) {\n        float u = sqrt((float(i) + 0.5) / 48.0);\n        float w = exp(-2.5 * u / span);\n        sum += w * pick(coord + d * u * reach).rgb;\n        total += w;\n        d = float2(d.x * -0.7373688 - d.y * 0.6754903, d.x * 0.6754903 + d.y * -0.7373688);\n    }\n    float3 g = sum / total;\n    float turn = radians(hue);\n    float3 k = float3(0.57735);\n    g = max(g * cos(turn) + cross(k, g) * sin(turn) + k * dot(k, g) * (1.0 - cos(turn)), 0.0);\n    float top = max(g.r, max(g.g, g.b));\n    float chroma = top > 0.0 ? (top - min(g.r, min(g.g, g.b))) / top : 0.0;\n    float y = luma(g);\n    g = max(float3(y) + (g - float3(y)) * (1.0 + saturation) * (1.0 + vibrance * (1.0 - chroma)), 0.0);\n    g = mix(g, luma(g) * float3(tint.rgb), clamp(tintAmount, 0.0, 1.0) * float(tint.a));\n    float3 light = (1.0 - exp(-g * max(intensity, 0.0) * 4.0)) * clamp(opacity, 0.0, 1.0);\n    light *= mix(clamp(outside, 0.0, 1.0), 1.0, float(c.a));\n    float4 base = float4(c) * clamp(original, 0.0, 1.0);\n    float a = base.a + (1.0 - base.a) * max(light.r, max(light.g, light.b));\n    float3 rgb = base.rgb + light - base.rgb * light;\n    return half4(half3(clamp(rgb, 0.0, a)), half(a));\n}"
+ "sksl": "uniform shader image;\nuniform float2 size;\nuniform float time;\nuniform float threshold;\nuniform float radius;\nuniform float exposure;\nuniform float spread;\nuniform float chroma;\nlayout(color) uniform half4 tint;\nuniform float blendMode;\nuniform float unmult;\n\nfloat3 thresholdColor(half4 c) {\n    if (c.a <= 0.0001) return float3(0.0);\n    float3 rgb = float3(c.rgb / c.a);\n    float l = dot(rgb, float3(0.2126, 0.7152, 0.0722));\n    float knee = max(0.18, (1.0 - threshold) * 0.35);\n    float soft = smoothstep(threshold - knee, threshold + knee, l);\n    float mask = max(soft, max(l - threshold, 0.0) / max(1.0 - threshold, 0.05));\n    return rgb * clamp(mask, 0.0, 1.0) * float(c.a);\n}\n\nhalf4 main(float2 coord) {\n    float2 safeSize = max(size, float2(1.0));\n    float2 maxC = safeSize - 1.0;\n    half4 base = image.eval(coord);\n    float3 accum = thresholdColor(base) * 1.15;\n    float wSum = 1.15;\n    float invSpread = 1.0 / max(spread, 0.25);\n    for (int ring = 0; ring < 4; ring++) {\n        float fr = ring == 0 ? 0.14 : (ring == 1 ? 0.31 : (ring == 2 ? 0.60 : 1.0));\n        float rPx = fr * radius;\n        float dNorm = fr * invSpread * 2.4;\n        float w = 1.0 / (1.0 + dNorm * dNorm);\n        float rot = float(ring) * 0.3926991;\n        float rShift = 1.0 + chroma * 0.22 * fr;\n        float bShift = max(0.4, 1.0 - chroma * 0.22 * fr);\n        for (int i = 0; i < 8; i++) {\n            float ang = rot + float(i) * 0.7853982;\n            float2 dir = float2(cos(ang), sin(ang));\n            if (chroma > 0.005) {\n                float3 cR = thresholdColor(image.eval(clamp(coord + dir * (rPx * rShift), float2(0.0), maxC)));\n                float3 cG = thresholdColor(image.eval(clamp(coord + dir * rPx, float2(0.0), maxC)));\n                float3 cB = thresholdColor(image.eval(clamp(coord + dir * (rPx * bShift), float2(0.0), maxC)));\n                accum += float3(cR.r, cG.g, cB.b) * w;\n            } else {\n                accum += thresholdColor(image.eval(clamp(coord + dir * rPx, float2(0.0), maxC))) * w;\n            }\n            wSum += w;\n        }\n    }\n    float3 glow = (accum / max(wSum, 0.0001)) * exposure * float3(tint.rgb);\n    float glowAlpha = clamp(max(glow.r, max(glow.g, glow.b)), 0.0, 1.0);\n    if (blendMode > 1.5) {\n        float3 gCol = clamp(glow, 0.0, 1.0);\n        float aOut = unmult > 0.5 ? glowAlpha : 1.0;\n        return half4(half3(gCol), half(aOut));\n    }\n    float3 baseRgb = base.a > 0.0001 ? float3(base.rgb / base.a) : float3(0.0);\n    float3 combined = blendMode > 0.5\n        ? clamp(baseRgb + glow, 0.0, 1.0)\n        : clamp(1.0 - (1.0 - baseRgb) * (1.0 - clamp(glow, 0.0, 1.0)), 0.0, 1.0);\n    float outAlpha = max(float(base.a), glowAlpha);\n    if (unmult > 0.5) {\n        outAlpha = clamp(max(float(base.a) * max(baseRgb.r, max(baseRgb.g, baseRgb.b)), glowAlpha), 0.0, 1.0);\n    }\n    return half4(half3(combined) * half(outAlpha), half(outAlpha));\n}\n"
 }
